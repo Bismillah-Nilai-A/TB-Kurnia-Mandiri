@@ -1,10 +1,4 @@
-/*
-  Komponen UI Standar Wireframe Grayscale TB Kurnia Mandiri
-  Mengacu langsung pada komponen aplikasi asli (SidebarUtama, HeaderUtama, PageHeader,
-  CustomSelect, ResponsiveTabs, StatusBadge, dan Modal).
-  - Sidebar tanpa tombol X dan tanpa info akun di bawah (karena profil & Keluar berada di dropdown Header).
-  - Header dilengkapi tombol Pengaturan Tampilan (Settings), Notifikasi (Bell), dan Dropdown Profil (Keluar).
-*/
+// Komponen UI standar wireframe grayscale CV Kurnia Mandiri.
 
 (function () {
   function esc(str) {
@@ -44,8 +38,6 @@
       '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path>',
     "user-check":
       '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><polyline points="16 11 18 13 22 9"></polyline>',
-    "user-cog":
-      '<circle cx="18" cy="15" r="3"></circle><circle cx="9" cy="7" r="4"></circle><path d="M10 15H6a4 4 0 0 0-4 4v2"></path><path d="m21.7 16.4-.9-.3"></path><path d="m15.2 13.9-.9-.3"></path><path d="m16.6 18.7.3-.9"></path><path d="m19.1 12.2.3-.9"></path><path d="m19.6 18.7-.4-1"></path><path d="m16.8 12.3-.4-1"></path><path d="m14.3 16.6 1-.4"></path><path d="m20.7 13.8 1-.4"></path>',
     user:
       '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
     lock:
@@ -102,6 +94,10 @@
       '<path d="M3 5v14"></path><path d="M8 5v14"></path><path d="M12 5v14"></path><path d="M17 5v14"></path><path d="M21 5v14"></path>',
     banknote:
       '<rect width="20" height="12" x="2" y="6" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path>',
+    calendar:
+      '<rect width="18" height="18" x="3" y="4" rx="2"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line>',
+    send:
+      '<path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path>',
   };
 
   function icon(name, extraClass) {
@@ -115,7 +111,6 @@
     );
   }
 
-  // Komponen CustomSelect konsisten (mengacu components/ui/custom-select.tsx, anti-overflow)
   function customSelect(cfg) {
     const selectId = cfg.id || (cfg.name ? "sel-" + cfg.name : "sel-auto");
     const options = cfg.options || [];
@@ -192,7 +187,9 @@
       esc(selectId) +
       '" aria-haspopup="listbox" aria-expanded="' +
       (isOpen ? "true" : "false") +
-      '">' +
+      '"' +
+      (cfg.ariaLabel ? ' aria-label="' + esc(cfg.ariaLabel) + '"' : "") +
+      ">" +
       '<span class="wf-custom-select-label">' +
       esc(selectedOpt.label) +
       "</span>" +
@@ -207,7 +204,212 @@
     );
   }
 
-  // Komponen ResponsiveTabs (mengacu components/ui/responsive-tabs.tsx)
+  const BULAN_PENDEK = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ];
+
+  const BULAN_PANJANG = [
+    "Januari",
+    "Februari",
+    "Maret",
+    "April",
+    "Mei",
+    "Juni",
+    "Juli",
+    "Agustus",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
+  ];
+
+  const HARI_SINGKAT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+  function parseYMD(val) {
+    const str = String(val || "").trim();
+    const parts = str.split("-").map(Number);
+    if (parts.length === 3 && !parts.some(isNaN) && parts[1] >= 1 && parts[1] <= 12) {
+      return { year: parts[0], month: parts[1] - 1, day: parts[2] };
+    }
+    return { year: 2026, month: 0, day: 24 };
+  }
+
+  function toYMD(year, month, day) {
+    return (
+      String(year).padStart(4, "0") +
+      "-" +
+      String(month + 1).padStart(2, "0") +
+      "-" +
+      String(day).padStart(2, "0")
+    );
+  }
+
+  function formatTanggalID(val, placeholder) {
+    const str = String(val || "").trim();
+    if (!str || str === "SEMUA") {
+      return placeholder || "Pilih tanggal";
+    }
+    const p = parseYMD(str);
+    return String(p.day).padStart(2, "0") + " " + (BULAN_PENDEK[p.month] || "") + " " + p.year;
+  }
+
+  function customDatePicker(cfg) {
+    const dpId = cfg.id || (cfg.name ? "dp-" + cfg.name : "dp-auto");
+    const rawVal = cfg.value !== undefined && cfg.value !== null ? String(cfg.value) : "";
+    const cleanVal = rawVal === "SEMUA" ? "" : rawVal;
+    const parsed = parseYMD(cleanVal);
+
+    const ui = (window.WF && window.WF.ui) || {};
+    const isOpen = ui.openDatePickerId === dpId;
+    const viewState = (ui.datePickerView && ui.datePickerView[dpId]) || {
+      year: parsed.year,
+      month: parsed.month,
+    };
+    const viewYear = viewState.year;
+    const viewMonth = viewState.month;
+
+    const firstDay = new Date(viewYear, viewMonth, 1);
+    const startOffset = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const daysInPrev = new Date(viewYear, viewMonth, 0).getDate();
+
+    const cells = [];
+    for (let i = startOffset - 1; i >= 0; i--) {
+      const pm = viewMonth === 0 ? 11 : viewMonth - 1;
+      const py = viewMonth === 0 ? viewYear - 1 : viewYear;
+      cells.push({ year: py, month: pm, day: daysInPrev - i, inMonth: false });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({ year: viewYear, month: viewMonth, day: d, inMonth: true });
+    }
+    const rem = (7 - (cells.length % 7)) % 7;
+    for (let d = 1; d <= rem; d++) {
+      const nm = viewMonth === 11 ? 0 : viewMonth + 1;
+      const ny = viewMonth === 11 ? viewYear + 1 : viewYear;
+      cells.push({ year: ny, month: nm, day: d, inMonth: false });
+    }
+
+    const now = new Date();
+    const todayYMD = toYMD(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const dowHtml = HARI_SINGKAT.map(function (h) {
+      return '<span class="wf-dp-dow">' + h + "</span>";
+    }).join("");
+
+    const daysHtml = cells
+      .map(function (c) {
+        const ymd = toYMD(c.year, c.month, c.day);
+        const isSel = cleanVal && ymd === cleanVal;
+        const isToday = ymd === todayYMD;
+        return (
+          '<button type="button" class="wf-dp-day' +
+          (isSel ? " is-selected" : isToday ? " is-today" : "") +
+          (!c.inMonth && !isSel ? " is-outside" : "") +
+          '" data-dp-pick="' +
+          esc(dpId) +
+          '" data-ymd="' +
+          ymd +
+          '">' +
+          c.day +
+          "</button>"
+        );
+      })
+      .join("");
+
+    const dataAttrs =
+      (cfg.filter ? ' data-filter="' + esc(cfg.filter) + '"' : "") +
+      (cfg.stateKey ? ' data-state-key="' + esc(cfg.stateKey) + '"' : "");
+
+    return (
+      '<div class="wf-datepicker' +
+      (isOpen ? " is-open" : "") +
+      (cfg.size === "sm" ? " wf-datepicker-sm" : "") +
+      (cfg.alignRight ? " wf-datepicker-right" : "") +
+      (cfg.placement === "top" ? " wf-datepicker-top" : "") +
+      '" data-dp-wrap="' +
+      esc(dpId) +
+      '"' +
+      dataAttrs +
+      ">" +
+      '<input type="hidden" id="' +
+      esc(dpId) +
+      '"' +
+      (cfg.name ? ' name="' + esc(cfg.name) + '"' : "") +
+      ' value="' +
+      esc(cleanVal) +
+      '" />' +
+      '<button type="button" class="wf-datepicker-trigger" data-toggle-dp="' +
+      esc(dpId) +
+      '" aria-expanded="' +
+      (isOpen ? "true" : "false") +
+      '"' +
+      (cfg.ariaLabel ? ' aria-label="' + esc(cfg.ariaLabel) + '"' : "") +
+      ">" +
+      '<span class="wf-datepicker-left">' +
+      '<span class="wf-datepicker-icon-box" aria-hidden="true">' +
+      icon("calendar", "wf-icon-sm") +
+      "</span>" +
+      '<span class="wf-datepicker-label">' +
+      esc(formatTanggalID(cleanVal, cfg.placeholder)) +
+      "</span>" +
+      "</span>" +
+      '<span class="wf-datepicker-chevron" aria-hidden="true">' +
+      icon("chevron-down", "wf-icon-sm") +
+      "</span>" +
+      "</button>" +
+      '<div class="wf-datepicker-popover" role="dialog" aria-label="Kalender pemilih tanggal">' +
+      '<div class="wf-dp-head">' +
+      '<button type="button" class="wf-dp-nav-btn" data-dp-nav="prev" data-dp-id="' +
+      esc(dpId) +
+      '" aria-label="Bulan sebelumnya">' +
+      icon("chevron-left", "wf-icon-sm") +
+      "</button>" +
+      '<span class="wf-dp-title">' +
+      esc(BULAN_PANJANG[viewMonth] + " " + viewYear) +
+      "</span>" +
+      '<button type="button" class="wf-dp-nav-btn" data-dp-nav="next" data-dp-id="' +
+      esc(dpId) +
+      '" aria-label="Bulan berikutnya">' +
+      icon("chevron-right", "wf-icon-sm") +
+      "</button>" +
+      "</div>" +
+      '<div class="wf-dp-dow-grid">' +
+      dowHtml +
+      "</div>" +
+      '<div class="wf-dp-days-grid">' +
+      daysHtml +
+      "</div>" +
+      '<div class="wf-dp-foot">' +
+      (cfg.allowClear
+        ? '<button type="button" class="wf-dp-quick-btn" data-dp-pick="' +
+          esc(dpId) +
+          '" data-ymd="">Semua</button>'
+        : '<button type="button" class="wf-dp-quick-btn" data-dp-quick="awal-tahun" data-dp-id="' +
+          esc(dpId) +
+          '">Awal Tahun</button>') +
+      '<button type="button" class="wf-dp-quick-btn" data-dp-quick="awal-bulan" data-dp-id="' +
+      esc(dpId) +
+      '">Awal Bulan</button>' +
+      '<button type="button" class="wf-dp-quick-btn is-primary" data-dp-quick="hari-ini" data-dp-id="' +
+      esc(dpId) +
+      '">Hari Ini</button>' +
+      "</div>" +
+      "</div>" +
+      "</div>"
+    );
+  }
+
   function responsiveTabs(cfg) {
     const filterKey = cfg.filterKey;
     const currentVal = cfg.value;
@@ -217,6 +419,7 @@
       id: "rtab-" + filterKey,
       value: currentVal,
       setFilter: filterKey,
+      ariaLabel: "Pilih tampilan tab",
       options: options,
     });
 
@@ -251,7 +454,6 @@
     );
   }
 
-  // Badge status grayscale dengan ikon SVG (mengacu components/ui/status-badge.tsx)
   function statusBadge(statusText) {
     const raw = String(statusText || "").toLowerCase();
     let cls = "wf-badge wf-badge-outline";
@@ -266,57 +468,63 @@
       raw === "aktif" ||
       raw === "aman" ||
       raw === "berhasil" ||
-      raw === "barang masuk"
+      raw === "barang masuk" ||
+      raw === "layak jual"
     ) {
       cls = "wf-badge wf-badge-dark";
       iconName = "check-circle";
       if (raw === "lunas") label = "Lunas";
       else if (raw === "disetujui") label = "Disetujui";
-      else if (raw === "terkirim" || raw === "selesai") label = "Selesai";
+      else if (raw === "terkirim") label = "Terkirim";
+      else if (raw === "selesai") label = "Selesai";
       else if (raw === "aktif") label = "Aktif";
       else if (raw === "aman") label = "Stok Aman";
+      else if (raw === "layak jual") label = "Layak Jual";
     } else if (
       raw === "belum_lunas" ||
       raw === "belum lunas" ||
+      raw === "belum bayar" ||
+      raw === "piutang" ||
       raw === "sebagian" ||
       raw === "menunggu" ||
+      raw === "menunggu barang" ||
+      raw === "menunggu pengganti" ||
       raw === "menunggu dikirim" ||
-      raw === "menunggu muat" ||
       raw === "dalam perjalanan" ||
-      raw === "direncanakan" ||
-      raw === "dipesan" ||
-      raw === "menipis"
+      raw === "menipis" ||
+      raw === "termin" ||
+      raw === "kontan"
     ) {
       cls = "wf-badge wf-badge-dashed";
       iconName = raw === "dalam perjalanan" ? "truck" : "clock";
-      if (raw === "belum_lunas") label = "Belum Lunas";
+      if (raw === "belum_lunas" || raw === "belum lunas") label = "Belum Lunas";
+      else if (raw === "belum bayar") label = "Belum Bayar";
+      else if (raw === "piutang") label = "Piutang";
       else if (raw === "sebagian") label = "Bayar Sebagian";
       else if (raw === "menunggu") label = "Menunggu";
-      else if (raw === "menunggu dikirim" || raw === "menunggu muat")
-        label = "Menunggu Dikirim";
+      else if (raw === "menunggu barang") label = "Menunggu Barang";
+      else if (raw === "menunggu pengganti") label = "Menunggu Pengganti";
+      else if (raw === "menunggu dikirim") label = "Menunggu Dikirim";
       else if (raw === "dalam perjalanan") label = "Dalam Perjalanan";
       else if (raw === "menipis") label = "Stok Menipis";
     } else if (
       raw === "ditolak" ||
       raw === "nonaktif" ||
       raw === "ada kendala" ||
-      raw === "berkendala" ||
       raw === "pengajuan penukaran" ||
       raw === "jatuh tempo" ||
       raw === "habis" ||
-      raw === "rusak"
+      raw === "rusak" ||
+      raw === "barang keluar"
     ) {
       cls = "wf-badge wf-badge-outline";
       iconName = "alert";
       if (raw === "ditolak") label = "Ditolak";
       else if (raw === "nonaktif") label = "Nonaktif";
-      else if (
-        raw === "ada kendala" ||
-        raw === "berkendala" ||
-        raw === "pengajuan penukaran"
-      )
-        label = "Ada Kendala";
+      else if (raw === "ada kendala") label = "Ada Kendala";
+      else if (raw === "pengajuan penukaran") label = "Pengajuan Penukaran";
       else if (raw === "habis") label = "Stok Habis";
+      else if (raw === "rusak") label = "Rusak";
     } else {
       cls = "wf-badge wf-badge-muted";
     }
@@ -329,6 +537,64 @@
       "<span>" +
       esc(label) +
       "</span></span>"
+    );
+  }
+
+  // Kotak wireframe pratinjau / unggah foto bukti dengan garis silang proporsional.
+  function uploadBox(cfg) {
+    const baseId = cfg.id || "wf-upload";
+    const filename = cfg.filename || "belum-ada-berkas.jpg";
+    const hint = cfg.hint || "JPG / PNG (Maks. 5 MB)";
+    const readOnly = Boolean(cfg.readOnly);
+
+    return (
+      '<div class="wf-upload-box">' +
+      '<div class="wf-upload-preview">' +
+      '<svg class="wf-wireframe-cross" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+      '<line x1="0" y1="0" x2="100" y2="100" vector-effect="non-scaling-stroke"></line>' +
+      '<line x1="100" y1="0" x2="0" y2="100" vector-effect="non-scaling-stroke"></line>' +
+      "</svg>" +
+      '<div class="wf-upload-preview-badge">' +
+      icon(readOnly ? "image" : "camera") +
+      "</div>" +
+      '<div id="' +
+      esc(baseId) +
+      '-preview-text" class="wf-upload-preview-caption">' +
+      esc(filename) +
+      "</div>" +
+      "</div>" +
+      '<div class="wf-upload-footer">' +
+      '<div class="wf-upload-meta">' +
+      '<div id="' +
+      esc(baseId) +
+      '-filename" class="wf-upload-filename">' +
+      esc(filename) +
+      "</div>" +
+      '<div class="wf-upload-hint">' +
+      esc(hint) +
+      "</div>" +
+      "</div>" +
+      (readOnly
+        ? ""
+        : '<label for="' +
+          esc(baseId) +
+          '-file" class="wf-btn wf-btn-sm">' +
+          icon("upload", "wf-icon-sm") +
+          "<span>Pilih Foto</span></label>" +
+          '<input id="' +
+          esc(baseId) +
+          '-file" type="file" accept="image/*" class="wf-sr-only" data-action="pick-wireframe-file" data-target-base="' +
+          esc(baseId) +
+          '" />' +
+          '<input id="' +
+          esc(baseId) +
+          '"' +
+          (cfg.name ? ' name="' + esc(cfg.name) + '"' : "") +
+          ' type="hidden" value="' +
+          esc(filename) +
+          '" />') +
+      "</div>" +
+      "</div>"
     );
   }
 
@@ -385,7 +651,6 @@
     );
   }
 
-  // Sidebar tanpa tombol X dan tanpa info akun di bagian bawah (sesuai permintaan revisi)
   function renderSidebar() {
     const u = window.WF.ui.currentUser;
     if (!u) return "";
@@ -394,25 +659,40 @@
     const sidebarSkin = window.WF.ui.sidebarSkin || "default";
 
     const parentPageMap = {
-      "form-barang": "data-barang",
-      "cetak-barcode": "data-barang",
-      "form-pelanggan": "data-pelanggan",
-      "detail-pelanggan": "data-pelanggan",
-      "form-penukaran-barang": "penukaran-barang",
-      "form-mutasi-barang": "barang-masuk-keluar",
-      "form-tagihan-pemasok": "utang-pemasok",
-      "form-proses-pengiriman": "pengiriman-barang",
-      "form-pengguna": "pengguna-dan-hak-akses",
+      "rincian-pesanan": "laporan-pesanan",
+      "pembayaran-tagihan-pemasok": "hutang-pemasok",
+      "rincian-kasbon": "piutang-pelanggan",
+      "rincian-kendala": "kendala-pengiriman",
+      "formulir-akun": "pengguna-dan-hak-akses",
+      "struk-transaksi": "riwayat-transaksi",
+      "formulir-pesanan": "pesanan-pembelian",
+      "penerimaan-pesanan": "pesanan-pembelian",
+      "retur-pesanan": "pesanan-pembelian",
+      "formulir-barang": "barang-dan-stok",
+      "ubah-barang": "barang-dan-stok",
+      "formulir-batas-stok": "barang-dan-stok",
+      "cetak-barcode": "barang-dan-stok",
+      "formulir-pelanggan": "data-pelanggan",
+      "riwayat-pelanggan": "data-pelanggan",
+      "piutang-sisa-tagihan": "pembayaran-dan-piutang",
+      "formulir-penugasan": "penugasan-pengiriman",
+      "detail-transaksi-asal": "penukaran-barang",
+      "detail-penugasan": "daftar-penugasan-pengiriman",
+      "form-laporan-kendala": "laporan-kendala-pengiriman",
+      "detail-bukti-penerimaan": "riwayat-pengiriman",
     };
     const activeMenuPage = parentPageMap[currentPage] || currentPage;
 
     const itemIconMap = {
       dashboard: "dashboard",
-      "grup-penjualan": "receipt",
-      "grup-piutang": "users",
-      "grup-persediaan": "package",
-      "grup-pengiriman": "truck",
-      "grup-sistem": "settings",
+      "grup-admin-pantau": "package",
+      "grup-admin-keuangan": "banknote",
+      "grup-admin-sistem": "settings",
+      "grup-kasir-penjualan": "receipt",
+      "grup-kasir-pelanggan": "users",
+      "grup-kasir-gudang": "package",
+      "grup-kasir-kirim": "truck",
+      "grup-pengirim-tugas": "truck",
     };
 
     const groupsHtml = window.WF.MENU_GROUPS.map(function (group) {
@@ -544,14 +824,13 @@
       '<span class="wf-brand-dot" aria-hidden="true"></span>' +
       "</a>" +
       "</div>" +
-      '<nav class="wf-sidebar-nav">' +
+      '<nav class="wf-sidebar-nav" aria-label="Menu Utama">' +
       groupsHtml +
       "</nav>" +
       "</aside>"
     );
   }
 
-  // Header dilengkapi Tombol Setting (Pengaturan Tampilan), Notifikasi, & Dropdown Profil (Keluar)
   function renderHeader() {
     const u = window.WF.ui.currentUser;
     if (!u) return "";
@@ -597,7 +876,8 @@
         });
       });
 
-      if (q && window.WF.canAccess("barang-masuk-keluar", u.role)) {
+      if (q && (u.role === "admin" || u.role === "kasir")) {
+        const barangTarget = u.role === "admin" ? "stok-barang" : "barang-dan-stok";
         window.WF.db.barang.forEach(function (b) {
           if (
             b.nama.toLowerCase().indexOf(q) !== -1 ||
@@ -607,13 +887,11 @@
               kategori: "Barang",
               judul: b.kode_barang + " - " + b.nama,
               sub: "Stok: " + b.stok + " " + b.satuan_dasar,
-              page: u.role === "admin" ? "data-barang" : "barang-masuk-keluar",
+              page: barangTarget,
             });
           }
         });
-      }
 
-      if (q && window.WF.canAccess("riwayat-transaksi", u.role)) {
         window.WF.db.transaksi.forEach(function (t) {
           if (
             t.no_nota.toLowerCase().indexOf(q) !== -1 ||
@@ -628,6 +906,23 @@
           }
         });
       }
+
+      if (q && u.role === "pengirim") {
+        window.WF.db.pengiriman.forEach(function (k) {
+          if (
+            k.no_nota.toLowerCase().indexOf(q) !== -1 ||
+            k.nama_pelanggan.toLowerCase().indexOf(q) !== -1 ||
+            k.alamat_tujuan.toLowerCase().indexOf(q) !== -1
+          ) {
+            searchResults.push({
+              kategori: "Pengiriman",
+              judul: k.no_nota + " - " + k.nama_pelanggan,
+              sub: k.alamat_tujuan,
+              page: "daftar-penugasan-pengiriman",
+            });
+          }
+        });
+      }
     }
 
     const searchDropdownHtml = window.WF.ui.headerSearchOpen
@@ -638,14 +933,14 @@
           : "Pintasan Halaman") +
         "</div>" +
         (searchResults.length === 0
-          ? '<div style="padding:12px 10px;font-size:0.875rem;color:var(--wf-text-secondary);">Tidak ada hasil yang cocok.</div>'
+          ? '<div style="padding:12px 10px;font-size:0.875rem;color:var(--wf-text-secondary);">Tidak ada hasil yang cocok dengan kata kunci tersebut.</div>'
           : searchResults
               .slice(0, 8)
               .map(function (r) {
                 return (
                   '<button type="button" class="wf-nav-link" data-nav="' +
                   esc(r.page) +
-                  '" style="min-height:38px;padding:6px 10px;">' +
+                  '" style="min-height:40px;padding:6px 10px;">' +
                   '<div style="min-width:0;">' +
                   '<div style="font-weight:600;font-size:0.875rem;color:var(--wf-text);">' +
                   esc(r.judul) +
@@ -664,7 +959,6 @@
         "</div>"
       : "";
 
-    // 1. Popover Pengaturan Tampilan (mengacu HeaderUtama.tsx .dropdown-skin)
     const skinDropdownHtml = window.WF.ui.skinDropdownOpen
       ? '<div class="wf-skin-dropdown" role="dialog" aria-label="Pengaturan Tampilan">' +
         '<span class="wf-skin-group-label">Mode Tampilan</span>' +
@@ -691,7 +985,7 @@
         '<div class="wf-skin-segmented wf-skin-segmented-3">' +
         [
           { id: "default", label: "Standar" },
-          { id: "prime", label: "Biru" },
+          { id: "prime", label: "Abu" },
           { id: "dark", label: "Gelap" },
         ]
           .map(function (sk) {
@@ -728,10 +1022,13 @@
           })
           .join("") +
         "</div>" +
+        '<hr style="margin:14px 0;border:0;border-top:1px solid var(--wf-border);" />' +
+        '<button type="button" class="wf-btn wf-btn-sm" style="width:100%;" data-action="reset-prototype-data">' +
+        icon("refresh", "wf-icon-sm") +
+        "<span>Atur Ulang Data Simulasi</span></button>" +
         "</div>"
       : "";
 
-    // 2. Popover Notifikasi (mengacu HeaderUtama.tsx .dropdown-notification)
     const notifDropdownHtml = window.WF.ui.notifDropdownOpen
       ? '<div class="wf-notif-dropdown">' +
         '<div style="padding:12px 16px;border-bottom:1px solid var(--wf-border);display:flex;align-items:center;justify-content:space-between;">' +
@@ -745,7 +1042,7 @@
           : "") +
         "</div>" +
         (unreadNotifs.length === 0
-          ? '<div style="padding:24px 16px;text-align:center;font-size:0.875rem;color:var(--wf-text-muted);">Belum ada notifikasi baru.</div>'
+          ? '<div style="padding:24px 16px;text-align:center;font-size:0.875rem;color:var(--wf-text-muted);">Semua notifikasi sudah dibaca.</div>'
           : unreadNotifs
               .map(function (n) {
                 return (
@@ -763,7 +1060,7 @@
                   esc(n.waktu) +
                   "</div>" +
                   "</div>" +
-                  '<button type="button" class="wf-icon-btn" style="width:32px;height:32px;" data-mark-notif="' +
+                  '<button type="button" class="wf-icon-btn" data-mark-notif="' +
                   esc(n.id_notifikasi) +
                   '" title="Tandai sudah dibaca" aria-label="Tandai notifikasi dibaca">' +
                   icon("check", "wf-icon-sm") +
@@ -775,7 +1072,6 @@
         "</div>"
       : "";
 
-    // 3. Popover Profil Pengguna + Tombol Keluar (tanpa Pengaturan Akun yang sudah dihapus)
     const cleanName = u.nama.replace(/\s*\(.*?\)\s*/g, "");
     const profileDropdownHtml = window.WF.ui.profileDropdownOpen
       ? '<div class="wf-profile-dropdown" role="menu" aria-label="Menu Profil Pengguna">' +
@@ -794,7 +1090,7 @@
         ")</div>" +
         "</div>" +
         "</div>" +
-        '<button type="button" class="wf-nav-link" data-action="logout" style="min-height:38px;padding:7px 10px;font-weight:600;color:var(--wf-text);">' +
+        '<button type="button" class="wf-nav-link" data-action="logout" style="min-height:42px;padding:8px 10px;font-weight:600;color:var(--wf-text);">' +
         '<span class="wf-nav-link-main">' +
         icon("log-out", "wf-icon-sm") +
         "<span>Keluar</span></span>" +
@@ -805,16 +1101,18 @@
     return (
       '<header class="wf-header">' +
       '<div class="wf-header-left">' +
-      '<button type="button" class="wf-icon-btn" data-action="toggle-sidebar" aria-label="Buka atau tutup sidebar">' +
+      '<button type="button" class="wf-icon-btn" data-action="toggle-sidebar" aria-label="Buka atau tutup menu navigasi" aria-expanded="' +
+      (!window.WF.ui.sidebarCollapsed ? "true" : "false") +
+      '">' +
       icon("menu") +
       "</button>" +
       '<div class="wf-header-search">' +
-      '<label for="wf-global-search" class="wf-sr-only">Cari halaman, barang, atau nota</label>' +
+      '<label for="wf-global-search" class="wf-sr-only">Cari halaman atau data sesuai peran</label>' +
       '<div class="wf-input-group">' +
       '<span class="wf-input-icon-left">' +
       icon("search", "wf-icon-sm") +
       "</span>" +
-      '<input id="wf-global-search" type="text" class="wf-input wf-input-has-left" style="min-height:40px;" placeholder="Cari halaman, barang (A001), atau nota..." value="' +
+      '<input id="wf-global-search" type="text" class="wf-input wf-input-has-left" style="min-height:40px;" placeholder="Cari halaman, barang (A001), atau nomor nota..." value="' +
       esc(window.WF.ui.headerSearch) +
       '" data-input="header-search" autocomplete="off" />' +
       "</div>" +
@@ -822,7 +1120,6 @@
       "</div>" +
       "</div>" +
       '<div class="wf-header-right">' +
-      /* 1. Tombol Setting / Pengaturan Tampilan */
       '<div style="position:relative;">' +
       '<button type="button" class="wf-icon-btn ' +
       (window.WF.ui.skinDropdownOpen ? "is-active" : "") +
@@ -833,7 +1130,6 @@
       "</button>" +
       skinDropdownHtml +
       "</div>" +
-      /* 2. Tombol Notifikasi */
       '<div style="position:relative;">' +
       '<button type="button" class="wf-icon-btn ' +
       (window.WF.ui.notifDropdownOpen ? "is-active" : "") +
@@ -847,7 +1143,6 @@
       "</button>" +
       notifDropdownHtml +
       "</div>" +
-      /* 3. Tombol Profil & Dropdown Keluar */
       '<div style="position:relative;">' +
       '<button type="button" class="wf-profile-trigger ' +
       (window.WF.ui.profileDropdownOpen ? "is-active" : "") +
@@ -885,21 +1180,21 @@
         '<h2 id="wf-modal-title" class="wf-card-title">' +
         esc(m.title) +
         "</h2>" +
-        '<button type="button" class="wf-icon-btn" style="width:32px;height:32px;" data-action="close-modal" aria-label="Tutup dialog">' +
+        '<button type="button" class="wf-icon-btn" data-action="close-modal" aria-label="Tutup dialog">' +
         icon("x", "wf-icon-sm") +
         "</button>" +
         "</div>" +
         '<div class="wf-card-body">' +
         m.bodyHtml +
         '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--wf-border);">' +
-        '<button type="button" class="wf-btn" data-action="close-modal">Batal</button>' +
+        '<button type="button" class="wf-btn" data-action="close-modal">Tutup</button>' +
         (m.confirmAction
           ? '<button type="button" class="wf-btn wf-btn-primary" data-action="' +
             esc(m.confirmAction) +
             '" data-id="' +
             esc(m.confirmId || "") +
             '">' +
-            esc(m.confirmLabel || "Simpan") +
+            esc(m.confirmLabel || "Konfirmasi") +
             "</button>"
           : "") +
         "</div>" +
@@ -917,7 +1212,7 @@
         '<h2 id="wf-receipt-title" class="wf-card-title">' +
         esc(r.title) +
         "</h2>" +
-        '<button type="button" class="wf-icon-btn" style="width:32px;height:32px;" data-action="close-receipt" aria-label="Tutup struk">' +
+        '<button type="button" class="wf-icon-btn" data-action="close-receipt" aria-label="Tutup struk">' +
         icon("x", "wf-icon-sm") +
         "</button>" +
         "</div>" +
@@ -933,7 +1228,7 @@
         '<button type="button" class="wf-btn" data-action="close-receipt">Selesai</button>' +
         '<button type="button" class="wf-btn wf-btn-primary" data-action="print-receipt">' +
         icon("printer", "wf-icon-sm") +
-        "<span>Cetak Struk</span></button>" +
+        "<span>Cetak Struk Thermal</span></button>" +
         "</div>" +
         "</div>" +
         "</div>" +
@@ -943,7 +1238,6 @@
     return html;
   }
 
-  // Komponen TablePagination Interaktif (mengacu components/ui/table-pagination.tsx pada proyek utama)
   function paginate(list, key, defaultPageSize, pageSizeOptions, itemLabel) {
     const arr = list || [];
     const totalItems = arr.length;
@@ -976,7 +1270,6 @@
     const startItem = startIdx + 1;
     const endItem = endIdx;
 
-    // Susun daftar nomor halaman seperti TablePagination.tsx
     const pageNums = [];
     if (totalPages <= 5) {
       for (let i = 1; i <= totalPages; i++) pageNums.push(i);
@@ -1024,6 +1317,7 @@
             size: "sm",
             placement: "top",
             width: "108px",
+            ariaLabel: "Jumlah baris per halaman",
             options: opts.map(function (o) {
               return { value: String(o), label: o + " / hal" };
             }),
@@ -1115,9 +1409,11 @@
     initials: initials,
     icon: icon,
     customSelect: customSelect,
+    customDatePicker: customDatePicker,
     responsiveTabs: responsiveTabs,
     paginate: paginate,
     statusBadge: statusBadge,
+    uploadBox: uploadBox,
     pageHeader: pageHeader,
     renderSidebar: renderSidebar,
     renderHeader: renderHeader,
