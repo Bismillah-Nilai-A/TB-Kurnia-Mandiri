@@ -12,8 +12,8 @@
   --wf-surface-hover: #e8e8e8;
   --wf-surface-dark: #171717;
   --wf-text: #171717;
-  --wf-text-secondary: #525252;
-  --wf-text-muted: #737373;
+  --wf-text-secondary: #404040;
+  --wf-text-muted: #595959;
   --wf-border: #e5e5e5;
   --wf-border-input: #d4d4d4;
   --wf-border-strong: #a3a3a3;
@@ -38,7 +38,7 @@ html[data-skin="dark"] {
   --wf-surface-dark: #0a0a0a;
   --wf-text: #f5f5f5;
   --wf-text-secondary: #d4d4d4;
-  --wf-text-muted: #a3a3a3;
+  --wf-text-muted: #b5b5b5;
   --wf-border: #333333;
   --wf-border-input: #454545;
   --wf-border-strong: #737373;
@@ -140,14 +140,15 @@ textarea:disabled {
   height: 28px;
 }
 
-/* ==================== HALAMAN LOGIN SPLIT-SCREEN (MENGACU http://localhost:3000/login) ==================== */
+/* Halaman login dua panel mengacu pada halaman masuk aplikasi utama */
 .wf-login-stage {
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 20px 12px;
+  padding: 16px 12px;
   background-color: var(--wf-bg);
 }
 
@@ -177,7 +178,7 @@ textarea:disabled {
 }
 
 .wf-login-form-panel {
-  padding: 24px 20px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -229,7 +230,7 @@ textarea:disabled {
 }
 
 .wf-role-tab {
-  min-height: 42px;
+  min-height: 44px;
   min-width: 0;
   border: 1px solid transparent;
   border-radius: 4px;
@@ -244,6 +245,12 @@ textarea:disabled {
   gap: 6px;
   padding: 0 6px;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+@media (max-width: 379px) {
+  .wf-role-tab .wf-icon {
+    display: none;
+  }
 }
 
 .wf-role-tab span {
@@ -285,13 +292,19 @@ textarea:disabled {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  min-height: 240px;
+  min-height: 180px;
   flex: 1;
   background-color: var(--wf-surface-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .wf-login-image-wireframe {
+    min-height: 300px;
+  }
 }
 
 .wf-wireframe-cross {
@@ -370,7 +383,7 @@ textarea:disabled {
   color: var(--wf-text);
 }
 
-/* ==================== LAYOUT SHELL DASHBOARD (SIDEBAR + HEADER + MAIN) ==================== */
+/* Kerangka utama aplikasi (sidebar, header, dan konten) */
 .wf-shell {
   display: flex;
   min-height: 100vh;
@@ -921,7 +934,7 @@ textarea:disabled {
   }
 }
 
-/* ==================== KOMPONEN UI WIREFRAME (MENGACU DESIGN.MD & DASHBYTE) ==================== */
+/* Komponen header halaman, breadcrumb, dan kartu konten */
 .wf-page-header {
   display: flex;
   flex-direction: column;
@@ -1034,7 +1047,7 @@ textarea:disabled {
   flex: 1;
 }
 
-/* Bar Filter Responsif di dalam CardHeader */
+/* Bar Filter Responsif di dalam CardHeader: atas-bawah di mobile/tablet/iPad (< 1024px), sejajar satu baris di desktop (>= 1024px) */
 .wf-filter-bar {
   display: flex;
   flex-direction: column;
@@ -1054,17 +1067,37 @@ textarea:disabled {
   min-width: 0;
 }
 
-@media (min-width: 640px) {
+.wf-header-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
   .wf-filter-bar {
     flex-direction: row;
+    flex-wrap: nowrap;
     align-items: center;
   }
-  .wf-filter-search {
-    flex: 1;
-    min-width: 180px;
+
+  .wf-filter-bar > .wf-filter-search {
+    width: auto;
+    flex: 1 1 180px;
+    min-width: 140px;
   }
-  .wf-filter-select {
-    width: 240px;
+
+  .wf-filter-bar > .wf-filter-select {
+    width: 195px;
+    flex: 0 1 195px;
+    min-width: 145px;
+  }
+
+  .wf-header-filters {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    width: auto;
     flex-shrink: 0;
   }
 }
@@ -1119,7 +1152,7 @@ textarea:disabled {
   color: var(--wf-text-muted);
 }
 
-/* ==================== GRID RESPONSIF DESKTOP SEJAJAR (align-items: stretch) ==================== */
+/* Grid responsif dengan tinggi kartu sejajar di layar lebar */
 .wf-grid-stats {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1306,11 +1339,42 @@ textarea:disabled {
   font-size: 0.8125rem;
 }
 
-/* Input & Textarea: Selalu sejajar pada baris yang sama */
+form .wf-grid-2,
+form .wf-grid-3 {
+  align-items: start;
+}
+
+.wf-grid-form-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  align-items: start;
+}
+
+@media (min-width: 640px) {
+  .wf-grid-form-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wf-grid-form-3 > .wf-field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .wf-grid-form-3 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .wf-grid-form-3 > .wf-field:first-child {
+    grid-column: auto;
+  }
+}
+
+/* Input & Textarea: Selalu sejajar dari atas pada baris yang sama */
 .wf-field {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 6px;
   width: 100%;
   max-width: 100%;
@@ -1322,7 +1386,7 @@ textarea:disabled {
   font-weight: 600;
   color: var(--wf-text);
   line-height: 1.35;
-  margin-bottom: auto;
+  margin-bottom: 0;
 }
 
 .wf-hint {
@@ -1384,7 +1448,7 @@ textarea:disabled {
   outline-offset: 0;
 }
 
-/* ==================== CUSTOM SELECT / DROPDOWN (MENGACU custom-select.tsx) ==================== */
+/* Komponen pemilih opsi kustom pengganti elemen select bawaan */
 .wf-custom-select {
   position: relative;
   width: 100%;
@@ -1525,7 +1589,7 @@ textarea:disabled {
   visibility: visible;
 }
 
-/* ==================== RESPONSIVE TABS (MENGACU responsive-tabs.tsx) ==================== */
+/* Komponen tab yang berubah menjadi pemilih opsi di layar sempit */
 .wf-responsive-tabs {
   margin-bottom: 16px;
 }
@@ -1583,7 +1647,7 @@ textarea:disabled {
   color: var(--wf-primary-text);
 }
 
-/* ==================== TABEL WIREFRAME BERSIH ==================== */
+/* Tabel data dengan pengguliran horizontal aman di layar kecil */
 .wf-table-wrap {
   width: 100%;
   max-width: 100%;
@@ -1624,7 +1688,7 @@ textarea:disabled {
   background-color: var(--wf-surface-subtle);
 }
 
-/* ==================== TABLE PAGINATION (MENGACU components/ui/table-pagination.tsx & dokumentasi-sistem/05 & 06) ==================== */
+/* Navigasi halaman tabel dan pemilih jumlah baris per halaman */
 .wf-pagination {
   padding: 12px 16px;
   border-top: 1px solid var(--wf-border);
@@ -2073,4 +2137,440 @@ textarea:disabled {
 
 .wf-font-mono {
   font-family: "Courier New", Courier, monospace;
+}
+
+.wf-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  align-items: stretch;
+}
+
+@media (min-width: 640px) {
+  .wf-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .wf-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.wf-strike-row td {
+  color: var(--wf-text-muted);
+  background-color: var(--wf-surface-subtle);
+}
+
+.wf-strike-text {
+  text-decoration: line-through;
+  color: var(--wf-text-muted);
+}
+
+/* Baris input keranjang & daftar item dinamis tanpa memotong menu dropdown */
+.wf-pos-nego-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.wf-pos-nego-input {
+  width: 100%;
+}
+
+@media (min-width: 420px) {
+  .wf-pos-nego-input {
+    width: 144px;
+  }
+}
+
+.wf-line-list {
+  border: 1px solid var(--wf-border);
+  border-radius: var(--wf-radius);
+  background-color: var(--wf-surface);
+  overflow: visible;
+}
+
+.wf-po-line-head,
+.wf-keluar-line-head {
+  display: none;
+}
+
+.wf-po-line-row,
+.wf-keluar-line-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--wf-border);
+  align-items: center;
+  overflow: visible;
+}
+
+.wf-po-line-row:last-child,
+.wf-keluar-line-row:last-child {
+  border-bottom: 0;
+}
+
+.wf-line-col-full {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.wf-mobile-line-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--wf-text-secondary);
+  margin-bottom: 4px;
+}
+
+@media (min-width: 960px) {
+  .wf-po-line-head {
+    display: grid;
+    grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr) 104px 156px 132px 36px;
+    gap: 12px;
+    padding: 10px 14px;
+    background-color: var(--wf-surface-subtle);
+    border-bottom: 1px solid var(--wf-border);
+    border-radius: var(--wf-radius) var(--wf-radius) 0 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--wf-text-secondary);
+  }
+
+  .wf-po-line-row {
+    grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr) 104px 156px 132px 36px;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .wf-po-line-row .wf-line-col-full {
+    grid-column: auto;
+  }
+
+  .wf-po-line-row .wf-mobile-line-label {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .wf-keluar-line-head {
+    display: grid;
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) 140px 36px;
+    gap: 12px;
+    padding: 10px 14px;
+    background-color: var(--wf-surface-subtle);
+    border-bottom: 1px solid var(--wf-border);
+    border-radius: var(--wf-radius) var(--wf-radius) 0 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--wf-text-secondary);
+  }
+
+  .wf-keluar-line-row {
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr) 140px 36px;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .wf-keluar-line-row .wf-line-col-full {
+    grid-column: auto;
+  }
+
+  .wf-keluar-line-row .wf-mobile-line-label {
+    display: none;
+  }
+}
+
+/* Komponen pemilih tanggal kustom mengacu pada CustomDatePicker & panduan gaya */
+.wf-datepicker {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.wf-datepicker-trigger {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--wf-radius);
+  border: 1px solid var(--wf-border-input);
+  background-color: var(--wf-surface);
+  color: var(--wf-text);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.wf-datepicker-sm .wf-datepicker-trigger {
+  height: 36px;
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 0.8125rem;
+}
+
+.wf-datepicker-trigger:hover {
+  background-color: var(--wf-surface-subtle);
+  border-color: var(--wf-border-strong);
+}
+
+.wf-datepicker.is-open .wf-datepicker-trigger {
+  border-color: var(--wf-border-dark);
+}
+
+.wf-datepicker-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.wf-datepicker-icon-box {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background-color: var(--wf-surface-alt);
+  border: 1px solid var(--wf-border);
+  color: var(--wf-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wf-datepicker-sm .wf-datepicker-icon-box {
+  width: 22px;
+  height: 22px;
+}
+
+.wf-datepicker-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-datepicker-chevron {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--wf-text-muted);
+  transition: transform 0.16s ease;
+}
+
+.wf-datepicker.is-open .wf-datepicker-chevron {
+  transform: rotate(180deg);
+  color: var(--wf-text);
+}
+
+.wf-datepicker-popover {
+  display: none;
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  top: 92px;
+  margin: 0 auto;
+  width: min(304px, calc(100vw - 24px));
+  background-color: var(--wf-surface);
+  border: 1px solid var(--wf-border-input);
+  border-radius: var(--wf-radius-lg);
+  padding: 12px;
+  box-shadow: var(--wf-shadow-popover);
+  z-index: 80;
+}
+
+@media (min-width: 640px) {
+  .wf-datepicker-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    bottom: auto;
+    left: 0;
+    right: auto;
+    margin: 0;
+    width: 292px;
+  }
+
+  .wf-datepicker-right .wf-datepicker-popover {
+    left: auto;
+    right: 0;
+  }
+
+  .wf-datepicker-top .wf-datepicker-popover {
+    top: auto;
+    bottom: calc(100% + 6px);
+  }
+}
+
+.wf-datepicker.is-open .wf-datepicker-popover {
+  display: block;
+}
+
+.wf-dp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--wf-border);
+}
+
+.wf-dp-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--wf-text);
+}
+
+.wf-dp-nav-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--wf-radius);
+  border: 1px solid var(--wf-border-input);
+  background-color: var(--wf-surface);
+  color: var(--wf-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wf-dp-nav-btn:hover {
+  background-color: var(--wf-surface-alt);
+  color: var(--wf-text);
+}
+
+.wf-dp-dow-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.wf-dp-dow {
+  padding: 3px 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wf-text-muted);
+}
+
+.wf-dp-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.wf-dp-day {
+  height: 30px;
+  width: 100%;
+  border-radius: var(--wf-radius);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--wf-text);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wf-dp-day:hover {
+  background-color: var(--wf-surface-alt);
+}
+
+.wf-dp-day.is-outside {
+  color: var(--wf-text-muted);
+  opacity: 0.65;
+}
+
+.wf-dp-day.is-today {
+  border-color: var(--wf-border-dark);
+  background-color: var(--wf-surface-alt);
+  font-weight: 700;
+}
+
+.wf-dp-day.is-selected {
+  background-color: var(--wf-primary);
+  border-color: var(--wf-primary);
+  color: var(--wf-primary-text);
+  font-weight: 700;
+}
+
+.wf-dp-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wf-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.wf-dp-quick-btn {
+  padding: 4px 8px;
+  border-radius: var(--wf-radius);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--wf-text-secondary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.wf-dp-quick-btn:hover {
+  background-color: var(--wf-surface-alt);
+  color: var(--wf-text);
+}
+
+.wf-dp-quick-btn.is-primary {
+  background-color: var(--wf-surface-alt);
+  border-color: var(--wf-border-input);
+  color: var(--wf-text);
+  font-weight: 700;
+}
+
+.wf-dp-quick-btn.is-primary:hover {
+  background-color: var(--wf-primary);
+  border-color: var(--wf-primary);
+  color: var(--wf-primary-text);
+}
+
+/* Pastikan dropdown dan datepicker di dalam bar filter kepala kartu sejajar satu baris pada desktop (>= 1024px) */
+@media (min-width: 1024px) {
+  .wf-header-filters > .wf-custom-select,
+  .wf-header-filters > .wf-datepicker {
+    width: 205px;
+    flex: 0 0 205px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,56 +1,55 @@
-# Wireframe & Interactive Prototype - TB Kurnia Mandiri
+# Wireframe & Prototype Interaktif POS CV Kurnia Mandiri
 
-Folder ini berisi implementasi **Low-Fidelity Grayscale Wireframe & Interactive Prototype** untuk kebutuhan dokumentasi Software Design Document (SDD) Sistem Informasi Inventaris dan Point of Sale (POS) **CV / TB Kurnia Mandiri**.
+Folder ini berisi implementasi **Low-Fidelity Grayscale Wireframe & Interactive Prototype** untuk perancangan antarmuka Sistem Informasi Inventaris dan Point of Sale (POS) **CV Kurnia Mandiri**.
 
-Desain wireframe mengikuti tata letak, proporsi komponen, navigasi, *custom dropdown*, dan *responsive behavior* aplikasi utama TB Kurnia Mandiri dalam bentuk *low-fidelity grayscale* (hitam, putih, dan abu-abu) tanpa elemen dekoratif berlebih. Seluruh file terisolasi di dalam folder `wireframe/` dan berjalan 100% di sisi frontend menggunakan mock data lokal tanpa koneksi ke Supabase maupun backend aplikasi utama.
+Desain visual mempertahankan gaya *low-fidelity grayscale* (hitam, putih, abu-abu, tipografi `Plus Jakarta Sans`, `CustomSelect`, `ResponsiveTabs`, `TablePagination`, serta pratinjau unggah foto garis menyilang `.wf-upload-box`). Alur bisnis, pemisahan menu, sub-halaman, dan hak akses 3 aktor mengikuti diagram terbaru pada folder `wireframe/diagram/` (`Activity Diagram`, `Use Case Diagram`, `Struktur Navigasi`, `ERD` 20 entitas, dan `Diagram Arsitektur Sistem`).
 
 ## Struktur Folder
 
 ```text
 wireframe/
 ├── index.html                      # Halaman utama (entry point) prototype interaktif
+├── panduan-gaya.html               # Halaman panduan gaya komponen & dropdown statis untuk Figma
 ├── README.md                       # Panduan ringkas struktur & cara menjalankan prototype
 ├── css/
-│   └── wireframe.css               # Stylesheet low-fidelity grayscale mengikuti desain aplikasi utama
+│   └── wireframe.css               # Stylesheet low-fidelity grayscale (Mode Terang & Gelap)
 ├── data/
-│   └── mock-data.js                # Data dummy lokal untuk 19 entitas sesuai Class Diagram & ERD
+│   └── mock-data.js                # Data simulasi lokal 20 entitas ERD (termasuk PesananPembelian & PembayaranPemasok)
 ├── diagram/                        # Referensi diagram sistem terbaru (tidak diubah)
 │   ├── activity-diagram/
-│   ├── class-diagram/
+│   ├── diagram-arsitektur-sistem/
 │   ├── erd/
-│   └── usecase-diagram/
+│   ├── struktur-navigasi/
+│   ├── usecase-diagram/
+│   └── Diagram CV Kurnia Mandiri.drawio
 └── js/
-    ├── state.js                    # Manajemen state lokal, hak akses role, & log aktivitas otomatis
-    ├── components.js               # Komponen UI reusable (Sidebar, Header, PageHeader, CustomSelect, ResponsiveTabs, StatusBadge, Modal)
-    ├── pages-auth-dashboard.js     # Halaman Login sederhana & Dashboard 3 Role
-    ├── pages-master.js             # Halaman Data Barang, Form Barang, Cetak Barcode, & Data/Form/Detail Pelanggan
-    ├── pages-transaksi-kasbon.js   # Halaman Transaksi POS, Riwayat & Rekap, Penukaran Barang, & Kasbon/Piutang
-    ├── pages-stok-pemasok.js       # Halaman Barang Masuk/Keluar, Form Mutasi, Stok & Restok, & Utang Pemasok
-    ├── pages-pengiriman-sistem.js  # Halaman Pengiriman, Proses Lapangan, Laporan Kendala, Pengguna, & Log Aktivitas
-    └── app.js                      # Router halaman & event handler seluruh interaksi
+    ├── state.js                    # Manajemen state sesi, pemisahan menu & hak akses 3 peran
+    ├── components.js               # Komponen UI bersama (Sidebar, Header, PageHeader, CustomSelect, StatusBadge, UploadBox, Modal)
+    ├── pages-auth-dashboard.js     # Halaman Login split-screen & 3 Dashboard spesifik per peran
+    ├── pages-master.js             # Stok Barang (Admin), Barang & Stok + Barcode + Batas Stok (Kasir), & Data Pelanggan (Kasir)
+    ├── pages-transaksi-kasbon.js   # POS Kasir, Riwayat Transaksi, Penukaran Barang, Piutang Pelanggan (Admin), & Pembayaran Piutang (Kasir)
+    ├── pages-stok-pemasok.js       # Pesanan Pembelian, Penerimaan/Retur PO, Barang Keluar (Kasir), Laporan Pesanan & Hutang Pemasok (Admin)
+    ├── pages-pengiriman-sistem.js  # Penugasan Pengiriman (Kasir), Operasional Pengirim, Kendala Pengiriman, Catatan Aktivitas, & Akun (Admin)
+    └── app.js                      # Router 43 rute halaman & event handler seluruh interaksi
 ```
 
 ## Cara Menjalankan Prototype
 
-Prototype dapat dijalankan dengan dua cara tanpa perlu `npm install` atau konfigurasi `.env` / database:
+Prototype berjalan murni di sisi peramban tanpa koneksi Supabase atau backend aplikasi utama:
 
-### Cara 1: Buka Langsung di Browser
-Klik dua kali atau buka file berikut di Google Chrome / Microsoft Edge / Firefox:
-- `wireframe/index.html`
-
-### Cara 2: Menggunakan Server Statis Lokal (Opsional)
-Jalankan perintah berikut dari terminal:
-```powershell
-npx serve wireframe -l 4000
-```
-Lalu buka `http://localhost:4000` di browser.
+1. **Buka langsung di peramban**: klik dua kali `wireframe/index.html` di Google Chrome, Microsoft Edge, atau Firefox.
+2. **Melalui server statis lokal (opsional)**:
+   ```powershell
+   npx serve wireframe -l 4000
+   ```
+   Lalu buka `http://localhost:4000`.
 
 ## Kredensial Simulasi Login (Ketik Manual)
 
-Pada halaman login, pilih tab konteks role (**Pemilik**, **Kasir**, atau **Pengirim**). Sesuai ketentuan wireframe, memilih tab tidak mengisi kolom input secara otomatis. Ketik salah satu akun berikut secara manual:
+Pilih tab peran yang sesuai (**Pemilik**, **Kasir**, atau **Pengirim**), kemudian ketik nama pengguna dan kata sandi secara manual:
 
-| Tab Role | Username | Kata Sandi | Hak Akses |
+| Tab Peran | Username | Kata Sandi | Pemisahan Hak Akses Sesuai Diagram Terbaru |
 | :--- | :--- | :--- | :--- |
-| **Pemilik** | `admin` | `123` | Mengakses seluruh fitur Pemilik, Kasir, dan Pengirim |
-| **Kasir** | `kasir` | `123` | Mengakses fitur Kasir (Dashboard, POS, Penukaran, Barang Masuk/Keluar, Pelanggan, Pembayaran Piutang, Riwayat, Penugasan Kirim) |
-| **Pengirim** | `pengirim` | `123` | Mengakses fitur Pengirim (Dashboard Pengirim, Daftar Penugasan, Proses Pengiriman, Laporan Kendala, Riwayat Pengiriman) |
+| **Pemilik** | `admin` | `123` | **Pemantauan, Persetujuan & Pembayaran Pemasok**: Dashboard Pemilik, Stok Barang (lihat & ekspor Excel), Riwayat Transaksi (lihat & ekspor rekap), Laporan Pesanan + Rincian Pesanan, Hutang Pemasok + Pembayaran Tagihan Pemasok (Kontan/Termin), Piutang Pelanggan + Persetujuan Kasbon, Kendala Pengiriman + Rincian Kendala, Catatan Aktivitas, Pengguna & Hak Akses. |
+| **Kasir** | `kasir` | `123` | **Operasional Toko, Gudang & Pembelian**: Dashboard Kasir, Transaksi Penjualan (POS + saran alternatif barang habis + nego di atas modal), Riwayat Transaksi + Struk Transaksi, Penukaran Barang + Detail Transaksi Asal, Data Pelanggan + Riwayat Pelanggan, Pembayaran & Piutang + Sisa Tagihan, Pesanan Pembelian + Penerimaan/Pengganti + Retur Sales, Barang Keluar, Barang & Stok + Batas Stok + Cetak Barcode, Penugasan Pengiriman. |
+| **Pengirim** | `pengirim` | `123` | **Operasional Pengiriman Lapangan**: Dashboard Pengirim, Daftar Penugasan Pengiriman + Detail Penugasan, Proses Pengiriman Barang (verifikasi muatan, serah terima foto bukti, pengajuan penukaran pelanggan), Laporan Kendala Pengiriman + Form Laporan Kendala, Riwayat Pengiriman + Detail & Bukti Penerimaan. |
