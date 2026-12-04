@@ -15,11 +15,13 @@ import type { Role } from "@/lib/db";
 export interface SubMenuItem {
   href: string;
   label: string;
+  labelByRole?: Partial<Record<Role, string>>;
 }
 
 export interface NavDropdownItem {
   id: string;
   label: string;
+  labelByRole?: Partial<Record<Role, string>>;
   icon: LucideIcon;
   href?: string;
   children?: SubMenuItem[];
@@ -63,26 +65,74 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         id: "penjualan",
         label: "Penjualan",
+        labelByRole: {
+          admin: "Penjualan & Pengiriman",
+          kasir: "Penjualan & Pelanggan",
+          pengirim: "Operasional Lapangan",
+        },
         icon: Receipt,
         children: [
-          { href: "/transaksi", label: "Transaksi Kasir" },
-          { href: "/piutang", label: "Piutang & Pelanggan" },
-          { href: "/pengiriman", label: "Pengiriman" },
+          {
+            href: "/transaksi",
+            label: "Transaksi Kasir",
+            labelByRole: {
+              admin: "Riwayat Transaksi",
+              kasir: "Kasir & Penukaran",
+            },
+          },
+          {
+            href: "/piutang",
+            label: "Piutang & Pelanggan",
+            labelByRole: {
+              admin: "Piutang & Kasbon",
+              kasir: "Pelanggan & Piutang",
+            },
+          },
+          {
+            href: "/pengiriman",
+            label: "Pengiriman",
+            labelByRole: {
+              admin: "Kendala Pengiriman",
+              kasir: "Penugasan Pengiriman",
+              pengirim: "Tugas & Riwayat Kirim",
+            },
+          },
         ],
       },
       {
         id: "persediaan",
         label: "Persediaan",
+        labelByRole: {
+          admin: "Stok & Pemasok",
+          kasir: "Persediaan & PO",
+        },
         icon: Package,
-        children: [{ href: "/barang", label: "Barang & Stok" }],
+        children: [
+          {
+            href: "/barang",
+            label: "Barang & Stok",
+            labelByRole: {
+              admin: "Stok & Hutang Pemasok",
+              kasir: "Barang, Stok & PO",
+            },
+          },
+        ],
       },
       {
         id: "laporan-sistem",
         label: "Laporan & Sistem",
         icon: FileBarChart,
         children: [
-          { href: "/laporan", label: "Laporan" },
-          { href: "/pengaturan", label: "Pengaturan" },
+          {
+            href: "/laporan",
+            label: "Laporan",
+            labelByRole: { admin: "Laporan & Rekap" },
+          },
+          {
+            href: "/pengaturan",
+            label: "Pengaturan",
+            labelByRole: { admin: "Pengguna & Aktivitas" },
+          },
         ],
       },
     ],

@@ -53,6 +53,21 @@ export interface SnapModalState {
   metode: "qris" | "va";
 }
 
+export interface PenukaranRow {
+  id: string;
+  id_penukaran: string;
+  transaksi_id: string;
+  status: string;
+  alasan_penukaran: string | null;
+  alasan_penolakan: string | null;
+  selisih_harga: number;
+  tanggal_pengajuan: string;
+  tanggal_selesai: string | null;
+  no_nota: string;
+  nama_pelanggan: string;
+  ringkasan_tukar: string;
+}
+
 export const STATUS_MAP: Record<StatusBayar, { label: string; style: string }> = {
   lunas: { label: "Lunas", style: "bg-emerald-50 text-emerald-700" },
   menunggu: { label: "Menunggu", style: "bg-amber-50 text-amber-700" },
@@ -87,8 +102,9 @@ export async function muatDataPos(): Promise<{
   transactions: TransaksiRow[];
   barangList: BarangRow[];
   pelangganList: PelangganRow[];
+  penukaranList: PenukaranRow[];
 }> {
-  const [trxRes, brgRes, plgRes] = await Promise.all([
+  const [trxRes, brgRes, plgRes, pnkRes] = await Promise.all([
     supabase
       .from("transaksi")
       .select(
@@ -114,6 +130,20 @@ export async function muatDataPos(): Promise<{
       .from("pelanggan")
       .select("*")
       .order("nama", { ascending: true }),
+    supabase
+      .from("penukaran")
+      .select(
+        `
+        *,
+        transaksi:transaksi_id(no_nota, pelanggan:pelanggan_id(nama)),
+        detail_penukaran(
+          jumlah_kembali, kondisi_barang, jumlah_pengganti,
+          satuan_asal:satuan_asal_id(nama_satuan, barang:barang_id(nama)),
+          satuan_pengganti:satuan_pengganti_id(nama_satuan, barang:barang_id(nama))
+        )
+      `
+      )
+      .order("tanggal_pengajuan", { ascending: false }),
   ]);
 
   if (trxRes.error) throw trxRes.error;
@@ -173,10 +203,46 @@ export async function muatDataPos(): Promise<{
     id: String(p.id_pelanggan || p.id),
   }));
 
+  const penukaranList: PenukaranRow[] = (
+    (pnkRes.data || []) as Array<Record<string, unknown>>
+  ).map((p) => {
+    const trx = (p.transaksi as Record<string, unknown>) || null;
+    const plg = (trx?.pelanggan as Record<string, unknown>) || null;
+    const dets = Array.isArray(p.detail_penukaran)
+      ? (p.detail_penukaran as Array<Record<string, unknown>>)
+      : [];
+    const firstDet = dets[0] || null;
+    const asalSb = (firstDet?.satuan_asal as Record<string, unknown>) || null;
+    const asalBrg = (asalSb?.barang as Record<string, unknown>) || null;
+    const gantiSb =
+      (firstDet?.satuan_pengganti as Record<string, unknown>) || null;
+    const gantiBrg = (gantiSb?.barang as Record<string, unknown>) || null;
+    const ringkasan =
+      asalBrg && gantiBrg
+        ? `${asalBrg.nama} (${firstDet?.jumlah_kembali}) -> ${gantiBrg.nama} (${firstDet?.jumlah_pengganti})`
+        : "Menunggu verifikasi barang pengganti";
+    const idPnk = String(p.id_penukaran || p.id);
+    return {
+      id: idPnk,
+      id_penukaran: idPnk,
+      transaksi_id: String(p.transaksi_id),
+      status: String(p.status || "menunggu"),
+      alasan_penukaran: p.alasan_penukaran ? String(p.alasan_penukaran) : null,
+      alasan_penolakan: p.alasan_penolakan ? String(p.alasan_penolakan) : null,
+      selisih_harga: Number(p.selisih_harga || 0),
+      tanggal_pengajuan: String(p.tanggal_pengajuan),
+      tanggal_selesai: p.tanggal_selesai ? String(p.tanggal_selesai) : null,
+      no_nota: trx?.no_nota ? String(trx.no_nota) : "-",
+      nama_pelanggan: plg?.nama ? String(plg.nama) : "Pelanggan Umum",
+      ringkasan_tukar: ringkasan,
+    };
+  });
+
   return {
     transactions,
     barangList,
     pelangganList: pelangganList.length > 0 ? pelangganList : FALLBACK_CUSTOMERS,
+    penukaranList,
   };
 }
 
@@ -388,7 +454,6 @@ export async function simpanTransaksiKeDatabase({
       transaksi_id: trxHeaderId,
       jumlah_kasbon: cartTotal,
       status: "menunggu",
-      tanggal_pengajuan: new Date().toISOString(),
     });
   }
 
@@ -404,7 +469,7 @@ export async function simpanTransaksiKeDatabase({
 
     await supabase.from("pengiriman").insert({
       transaksi_id: trxHeaderId,
-      pengirim_id: driverUser?.id_pengguna || null,
+      pengguna_id: driverUser?.id_pengguna || null,
       alamat_tujuan:
         alamatKirim.trim() ||
         selectedCustomer?.alamat ||
@@ -471,4 +536,137 @@ export async function simpanTransaksiKeDatabase({
   };
 
   return fullStruk;
+}
+
+export async function prosesPenukaranKeDatabase({
+  existingPenukaranId,
+  transaksi,
+  barangPengganti,
+  jumlahKembali,
+  kondisiBarang,
+  jumlahPengganti,
+  alasanPenukaran,
+  barangList,
+}: {
+  existingPenukaranId?: string;
+  transaksi: TransaksiRow;
+  barangPengganti: BarangRow;
+  jumlahKembali: number;
+  kondisiBarang: "layak_jual" | "rusak";
+  jumlahPengganti: number;
+  alasanPenukaran: string;
+  barangList: BarangRow[];
+}): Promise<void> {
+  if (jumlahPengganti > Number(barangPengganti.stok)) {
+    throw new Error("Stok barang pengganti tidak mencukupi.");
+  }
+
+  const asalDetail = transaksi.detail_transaksi?.[0];
+  const satuanAsalId =
+    asalDetail?.satuan_barang_id ||
+    barangPengganti.satuan_utama_id ||
+    barangPengganti.satuan_barang?.[0]?.id_satuan_barang;
+  const satuanPenggantiId =
+    barangPengganti.satuan_utama_id ||
+    barangPengganti.satuan_barang?.[0]?.id_satuan_barang;
+
+  if (!satuanAsalId || !satuanPenggantiId) {
+    throw new Error("Satuan barang asal atau pengganti tidak ditemukan.");
+  }
+
+  const nilaiAsal =
+    Number(asalDetail?.harga_satuan || 0) * Math.max(1, jumlahKembali);
+  const hargaGanti = Number(barangPengganti.harga || 0);
+  const selisihHarga = Math.max(0, hargaGanti * jumlahPengganti - nilaiAsal);
+
+  let penukaranId = existingPenukaranId || "";
+  if (penukaranId) {
+    const { error: updErr } = await supabase
+      .from("penukaran")
+      .update({
+        status: "selesai",
+        alasan_penukaran: alasanPenukaran,
+        selisih_harga: selisihHarga,
+        tanggal_selesai: new Date().toISOString(),
+      })
+      .eq("id_penukaran", penukaranId);
+    if (updErr) throw updErr;
+  } else {
+    const { data: created, error: insErr } = await supabase
+      .from("penukaran")
+      .insert({
+        transaksi_id: transaksi.id_transaksi || transaksi.id,
+        status: "selesai",
+        alasan_penukaran: alasanPenukaran,
+        selisih_harga: selisihHarga,
+        tanggal_pengajuan: new Date().toISOString(),
+        tanggal_selesai: new Date().toISOString(),
+      })
+      .select("id_penukaran")
+      .single();
+    if (insErr || !created)
+      throw insErr || new Error("Gagal menyimpan penukaran.");
+    penukaranId = created.id_penukaran;
+  }
+
+  const { error: detErr } = await supabase.from("detail_penukaran").insert({
+    penukaran_id: penukaranId,
+    satuan_asal_id: satuanAsalId,
+    satuan_pengganti_id: satuanPenggantiId,
+    jumlah_kembali: jumlahKembali,
+    kondisi_barang: kondisiBarang,
+    jumlah_pengganti: jumlahPengganti,
+    harga_pengganti: hargaGanti,
+  });
+  if (detErr) throw detErr;
+
+  if (kondisiBarang === "layak_jual" && asalDetail?.barang?.kode_barang) {
+    const brgAsal = barangList.find(
+      (b) => b.kode_barang === asalDetail.barang?.kode_barang
+    );
+    if (brgAsal) {
+      await supabase
+        .from("barang")
+        .update({ stok: Number(brgAsal.stok) + jumlahKembali })
+        .eq("id_barang", brgAsal.id_barang || brgAsal.id);
+    }
+  }
+
+  await supabase
+    .from("barang")
+    .update({
+      stok: Math.max(0, Number(barangPengganti.stok) - jumlahPengganti),
+    })
+    .eq("id_barang", barangPengganti.id_barang || barangPengganti.id);
+
+  await logAktivitas({
+    modul: "Penukaran Barang",
+    aktivitas: `Proses penukaran nota ${transaksi.no_nota}`.slice(0, 80),
+    dataSesudah: {
+      no_nota: transaksi.no_nota,
+      kondisi_barang: kondisiBarang,
+      selisih_harga: selisihHarga,
+    },
+  });
+}
+
+export async function tolakPenukaranDiDatabase(
+  penukaran: PenukaranRow,
+  alasanPenolakan: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("penukaran")
+    .update({
+      status: "ditolak",
+      alasan_penolakan: alasanPenolakan.trim(),
+      tanggal_selesai: new Date().toISOString(),
+    })
+    .eq("id_penukaran", penukaran.id_penukaran);
+  if (error) throw error;
+
+  await logAktivitas({
+    modul: "Penukaran Barang",
+    aktivitas: `Tolak penukaran nota ${penukaran.no_nota}`.slice(0, 80),
+    dataSesudah: { alasan_penolakan: alasanPenolakan.trim() },
+  });
 }

@@ -22,6 +22,7 @@ interface TabelMutasiBarangProps {
   items: BarangRow[];
   setMutasiForm: React.Dispatch<React.SetStateAction<FormMutasiState>>;
   setShowMutasiModal: (val: boolean) => void;
+  readOnly?: boolean;
 }
 
 export function TabelMutasiBarang({
@@ -29,6 +30,7 @@ export function TabelMutasiBarang({
   items,
   setMutasiForm,
   setShowMutasiModal,
+  readOnly = false,
 }: TabelMutasiBarangProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -44,27 +46,29 @@ export function TabelMutasiBarang({
     <Card className="print:hidden">
       <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
         <CardTitle>Riwayat Barang Masuk & Keluar</CardTitle>
-        <Button
-          size="sm"
-          onClick={() => {
-            setMutasiForm({
-              jenis: "masuk",
-              barang_id: items[0]?.id || "",
-              jumlah: "10",
-              pemasok_id: "",
-              supplier: "",
-              no_referensi: `SJ-${Date.now().toString().slice(-5)}`,
-              jenis_bayar: "tunai",
-              tanggal_jatuh_tempo: "",
-              tujuan: "Gudang Utama",
-              keterangan: "",
-            });
-            setShowMutasiModal(true);
-          }}
-        >
-          <Plus className="w-4 h-4" />
-          <span>Input Mutasi Baru</span>
-        </Button>
+        {!readOnly && (
+          <Button
+            size="sm"
+            onClick={() => {
+              setMutasiForm({
+                jenis: "masuk",
+                barang_id: items[0]?.id || "",
+                jumlah: "10",
+                pemasok_id: "",
+                supplier: "",
+                no_referensi: `SJ-${Date.now().toString().slice(-5)}`,
+                jenis_bayar: "tunai",
+                tanggal_jatuh_tempo: "",
+                tujuan: "Gudang Utama",
+                keterangan: "",
+              });
+              setShowMutasiModal(true);
+            }}
+          >
+            <Plus className="w-4 h-4" />
+            <span>Input Mutasi Baru</span>
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">

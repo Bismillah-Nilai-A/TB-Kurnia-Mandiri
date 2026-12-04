@@ -21,12 +21,14 @@ import {
   simpanMutasiKeDatabase,
   simpanRestokKeDatabase,
   ubahStatusRestokDiDatabase,
+  catatPembayaranPemasokKeDatabase,
 } from "./layanan-barang";
+import { downloadExcelCSV } from "../laporan/layanan-laporan";
 
 export function useBarang() {
-  const [activeTab, setActiveTab] = useState<"katalog" | "mutasi" | "restok">(
-    "katalog"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "katalog" | "mutasi" | "restok" | "hutang"
+  >("katalog");
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("SEMUA");
   const [filterStok, setFilterStok] = useState<"semua" | "menipis">("semua");
@@ -237,9 +239,55 @@ export function useBarang() {
       await fetchAllData();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Gagal mengubah status restok"
+        err instanceof Error ? err.message : "Gagal mengubah status pesanan"
       );
     }
+  };
+
+  const handleBayarTagihanPemasok = async (
+    tagihan: TagihanPemasokRow,
+    nominal: number,
+    keterangan: string
+  ) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await catatPembayaranPemasokKeDatabase(tagihan, nominal, keterangan);
+      await fetchAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal mencatat pembayaran tagihan pemasok"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleExportStokCSV = () => {
+    const headers = [
+      "Kode Barang",
+      "Nama Barang",
+      "Kategori",
+      "Satuan Dasar",
+      "Stok",
+      "Batas Minimum",
+      "Harga Modal (Rp)",
+      "Harga Jual Awal (Rp)",
+    ];
+    const rows = filtered.map((b) => [
+      b.kode_barang,
+      b.nama,
+      b.kategori,
+      b.satuan_dasar,
+      Number(b.stok),
+      Number(b.stok_minimum),
+      Number(b.harga_modal || b.harga_beli || 0),
+      Number(b.harga || 0),
+    ]);
+    downloadExcelCSV("Stok_Barang_CV_Kurnia_Mandiri", headers, rows);
   };
 
   const totalNilaiStokJual = filtered.reduce(
@@ -304,5 +352,7 @@ export function useBarang() {
     handleSaveMutasi,
     handleSaveRestok,
     handleUbahStatusRestok,
+    handleBayarTagihanPemasok,
+    handleExportStokCSV,
   };
 }

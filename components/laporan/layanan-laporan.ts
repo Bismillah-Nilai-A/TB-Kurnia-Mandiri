@@ -77,9 +77,9 @@ export async function muatDataLaporanSupabase() {
     supabase
       .from("kasbon")
       .select(
-        "*, pelanggan:pelanggan_id(nama), transaksi:transaksi_id(no_nota)"
+        "*, pelanggan:pelanggan_id(nama), transaksi:transaksi_id(no_nota, tanggal)"
       )
-      .order("tanggal_pengajuan", { ascending: false }),
+      .order("id_kasbon", { ascending: false }),
   ]);
 
   const trxs: Array<Record<string, unknown>> = (

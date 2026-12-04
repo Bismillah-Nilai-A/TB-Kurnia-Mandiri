@@ -12,15 +12,17 @@ model Pengguna {
   id_pengguna String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   nama        String   @db.VarChar(50)
   username    String   @unique @db.VarChar(20)
-  password    String   @db.Text
+  password    String   @db.VarChar(100)
   role        String   @default("kasir") @db.VarChar(10)
   status      String   @default("aktif") @db.VarChar(10)
   created_at  DateTime @default(now()) @db.Timestamptz(6)
 
-  log_aktivitas log_aktivitas[]
-  mutasi_barang mutasi_barang[]
-  transaksi     transaksi[]
-  pengiriman    pengiriman[]
+  log_aktivitas     log_aktivitas[]
+  notifikasi        notifikasi[]
+  mutasi_barang     mutasi_barang[]
+  transaksi         transaksi[]
+  pengiriman        pengiriman[]
+  pesanan_pembelian pesanan_pembelian[]
 
   @@map("pengguna")
 }
@@ -29,7 +31,7 @@ model log_aktivitas {
   id_log       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   pengguna_id  String?  @db.Uuid
   modul        String   @db.VarChar(30)
-  aktivitas    String   @db.VarChar(50)
+  aktivitas    String   @db.VarChar(100)
   data_sebelum Json?
   data_sesudah Json?
   waktu        DateTime @default(now()) @db.Timestamptz(6)
@@ -42,6 +44,7 @@ model log_aktivitas {
 
 model notifikasi {
   id_notifikasi String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pengguna_id   String?  @db.Uuid
   jenis         String   @db.VarChar(30)
   penerima      String   @db.VarChar(100)
   saluran       String   @default("email") @db.VarChar(10)
@@ -49,6 +52,9 @@ model notifikasi {
   status_kirim  String   @default("pending") @db.VarChar(10)
   waktu         DateTime @default(now()) @db.Timestamptz(6)
 
+  pengguna Pengguna? @relation(fields: [pengguna_id], references: [id_pengguna], onDelete: SetNull)
+
+  @@index([pengguna_id], map: "idx_notifikasi_pengguna_id")
   @@map("notifikasi")
 }
 
@@ -57,8 +63,8 @@ model Pelanggan {
   nama          String   @db.VarChar(50)
   jenis         String   @default("perorangan") @db.VarChar(10)
   kontak        String?  @db.VarChar(20)
-  alamat        String?  @db.Text
-  batas_kasbon  Decimal  @default(0) @db.Decimal(15, 2)
+  alamat        String?  @db.VarChar(255)
+  batas_kasbon  Decimal  @default(0) @db.Decimal(12, 2)
   status_kasbon String   @default("aktif") @db.VarChar(10)
   created_at    DateTime @default(now()) @db.Timestamptz(6)
 
@@ -69,14 +75,12 @@ model Pelanggan {
 }
 
 model kasbon {
-  id_kasbon         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  pelanggan_id      String    @db.Uuid
-  transaksi_id      String?   @db.Uuid
-  jumlah_kasbon     Decimal   @default(0) @db.Decimal(15, 2)
-  status            String    @default("menunggu") @db.VarChar(10)
-  alasan_penolakan  String?   @db.Text
-  tanggal_pengajuan DateTime  @default(now()) @db.Timestamptz(6)
-  tanggal_keputusan DateTime? @db.Timestamptz(6)
+  id_kasbon        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pelanggan_id     String  @db.Uuid
+  transaksi_id     String? @db.Uuid
+  jumlah_kasbon    Decimal @default(0) @db.Decimal(12, 2)
+  status           String  @default("menunggu") @db.VarChar(10)
+  alasan_penolakan String? @db.Text
 
   pelanggan Pelanggan  @relation(fields: [pelanggan_id], references: [id_pelanggan], onDelete: Cascade)
   transaksi transaksi? @relation(fields: [transaksi_id], references: [id_transaksi], onDelete: SetNull)
@@ -88,14 +92,14 @@ model kasbon {
 
 model transaksi {
   id_transaksi     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  no_nota          String   @unique @db.VarChar(20)
   pengguna_id      String?  @db.Uuid
   pelanggan_id     String?  @db.Uuid
+  no_nota          String   @unique @db.VarChar(20)
   jenis_pembayaran String   @db.VarChar(10)
-  total            Decimal  @default(0) @db.Decimal(15, 2)
-  jumlah_dibayar   Decimal  @default(0) @db.Decimal(15, 2)
-  sisa_tagihan     Decimal  @default(0) @db.Decimal(15, 2)
-  status_bayar     String   @default("menunggu") @db.VarChar(10)
+  total            Decimal  @default(0) @db.Decimal(12, 2)
+  jumlah_dibayar   Decimal  @default(0) @db.Decimal(12, 2)
+  sisa_tagihan     Decimal  @default(0) @db.Decimal(12, 2)
+  status_bayar     String   @default("menunggu") @db.VarChar(15)
   perlu_dikirim    Boolean  @default(false)
   tanggal          DateTime @default(now()) @db.Timestamptz(6)
 
@@ -116,11 +120,11 @@ model detail_transaksi {
   id_detail_transaksi String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   transaksi_id        String   @db.Uuid
   satuan_barang_id    String   @db.Uuid
-  jumlah              Decimal  @default(1) @db.Decimal(15, 2)
-  harga_awal          Decimal  @default(0) @db.Decimal(15, 2)
-  harga_nego          Decimal? @db.Decimal(15, 2)
-  harga_satuan        Decimal  @default(0) @db.Decimal(15, 2)
-  subtotal            Decimal  @default(0) @db.Decimal(15, 2)
+  jumlah              Decimal  @default(1) @db.Decimal(10, 2)
+  harga_awal          Decimal  @default(0) @db.Decimal(12, 2)
+  harga_nego          Decimal? @db.Decimal(12, 2)
+  harga_satuan        Decimal  @default(0) @db.Decimal(12, 2)
+  subtotal            Decimal  @default(0) @db.Decimal(12, 2)
 
   transaksi     transaksi     @relation(fields: [transaksi_id], references: [id_transaksi], onDelete: Cascade)
   satuan_barang satuan_barang @relation(fields: [satuan_barang_id], references: [id_satuan_barang], onDelete: Cascade)
@@ -134,7 +138,7 @@ model pembayaran {
   id_pembayaran      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   transaksi_id       String   @db.Uuid
   metode             String   @db.VarChar(10)
-  nominal            Decimal  @default(0) @db.Decimal(15, 2)
+  nominal            Decimal  @default(0) @db.Decimal(12, 2)
   bukti_transfer_url String?  @db.Text
   referensi_gateway  String?  @db.VarChar(50)
   status             String   @default("berhasil") @db.VarChar(10)
@@ -149,21 +153,20 @@ model pembayaran {
 model Barang {
   id_barang           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   kode_barang         String   @unique @db.VarChar(20)
-  nama                String   @db.VarChar(50)
+  nama                String   @db.VarChar(100)
   kategori            String   @db.VarChar(30)
   barcode             String?  @unique @db.VarChar(30)
   barcode_fisik       Boolean  @default(true)
-  satuan_dasar        String   @default("Pcs") @db.VarChar(15)
-  stok                Decimal  @default(0) @db.Decimal(15, 2)
-  stok_minimum        Decimal  @default(5) @db.Decimal(15, 2)
-  satuan_pembelian    String   @default("Pcs") @db.VarChar(15)
-  isi_per_satuan_beli Decimal  @default(1) @db.Decimal(15, 2)
-  harga_beli          Decimal  @default(0) @db.Decimal(15, 2)
-  harga_modal         Decimal  @default(0) @db.Decimal(15, 2)
+  satuan_dasar        String   @default("Pcs") @db.VarChar(20)
+  stok                Decimal  @default(0) @db.Decimal(10, 2)
+  stok_minimum        Decimal  @default(5) @db.Decimal(10, 2)
+  satuan_pembelian    String   @default("Pcs") @db.VarChar(20)
+  isi_per_satuan_beli Decimal  @default(1) @db.Decimal(10, 2)
+  harga_beli          Decimal  @default(0) @db.Decimal(12, 2)
+  harga_modal         Decimal  @default(0) @db.Decimal(12, 2)
   created_at          DateTime @default(now()) @db.Timestamptz(6)
 
   satuan_barang        satuan_barang[]
-  rencana_restok       rencana_restok[]
   detail_mutasi_barang detail_mutasi_barang[]
 
   @@map("barang")
@@ -173,13 +176,14 @@ model satuan_barang {
   id_satuan_barang String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   barang_id        String  @db.Uuid
   nama_satuan      String  @db.VarChar(20)
-  jumlah_konversi  Decimal @default(1) @db.Decimal(15, 2)
-  harga_modal      Decimal @default(0) @db.Decimal(15, 2)
+  jumlah_konversi  Decimal @default(1) @db.Decimal(10, 2)
+  harga_modal      Decimal @default(0) @db.Decimal(12, 2)
   margin_persen    Decimal @default(30) @db.Decimal(5, 2)
-  harga_jual_awal  Decimal @default(0) @db.Decimal(15, 2)
+  harga_jual_awal  Decimal @default(0) @db.Decimal(12, 2)
 
   barang                Barang             @relation(fields: [barang_id], references: [id_barang], onDelete: Cascade)
   detail_transaksi      detail_transaksi[]
+  detail_pesanan        detail_pesanan[]
   detail_penukaran_asal detail_penukaran[] @relation("SatuanAsal")
   detail_penukaran_baru detail_penukaran[] @relation("SatuanPengganti")
 
@@ -187,50 +191,97 @@ model satuan_barang {
   @@map("satuan_barang")
 }
 
-model rencana_restok {
-  id_restok     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  barang_id     String   @db.Uuid
-  jumlah_restok Decimal  @default(0) @db.Decimal(15, 2)
-  status        String   @default("direncanakan") @db.VarChar(10)
-  tanggal       DateTime @default(now()) @db.Timestamptz(6)
-
-  barang Barang @relation(fields: [barang_id], references: [id_barang], onDelete: Cascade)
-
-  @@index([barang_id], map: "idx_rencana_restok_barang_id")
-  @@map("rencana_restok")
-}
-
 model pemasok {
   id_pemasok String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  nama       String   @db.VarChar(50)
+  nama       String   @db.VarChar(100)
   kontak     String?  @db.VarChar(20)
-  alamat     String?  @db.Text
+  alamat     String?  @db.VarChar(255)
   created_at DateTime @default(now()) @db.Timestamptz(6)
 
-  mutasi_barang   mutasi_barang[]
-  tagihan_pemasok tagihan_pemasok[]
+  pesanan_pembelian pesanan_pembelian[]
 
   @@map("pemasok")
 }
 
+model pesanan_pembelian {
+  id_pesanan    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pemasok_id    String   @db.Uuid
+  pengguna_id   String?  @db.Uuid
+  no_pesanan    String   @unique @db.VarChar(20)
+  nama_sales    String?  @db.VarChar(50)
+  tanggal_pesan DateTime @default(now()) @db.Timestamptz(6)
+  jenis_bayar   String   @default("tunai") @db.VarChar(10)
+  total         Decimal  @default(0) @db.Decimal(12, 2)
+  sisa_tagihan  Decimal  @default(0) @db.Decimal(12, 2)
+  status_barang String   @default("menunggu") @db.VarChar(20)
+  status_bayar  String   @default("belum_lunas") @db.VarChar(15)
+
+  pemasok            pemasok              @relation(fields: [pemasok_id], references: [id_pemasok], onDelete: Cascade)
+  pengguna           Pengguna?            @relation(fields: [pengguna_id], references: [id_pengguna], onDelete: SetNull)
+  detail_pesanan     detail_pesanan[]
+  pembayaran_pemasok pembayaran_pemasok[]
+  mutasi_barang      mutasi_barang[]
+
+  @@index([pemasok_id], map: "idx_pesanan_pembelian_pemasok_id")
+  @@index([pengguna_id], map: "idx_pesanan_pembelian_pengguna_id")
+  @@map("pesanan_pembelian")
+}
+
+model detail_pesanan {
+  id_detail_pesanan String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pesanan_id        String  @db.Uuid
+  satuan_barang_id  String  @db.Uuid
+  jumlah_pesan      Decimal @default(1) @db.Decimal(10, 2)
+  harga_beli        Decimal @default(0) @db.Decimal(12, 2)
+  jumlah_diterima   Decimal @default(0) @db.Decimal(10, 2)
+  subtotal          Decimal @default(0) @db.Decimal(12, 2)
+  jumlah_retur      Decimal @default(0) @db.Decimal(10, 2)
+  alasan_retur      String? @db.Text
+  foto_retur        String? @db.Text
+  status_retur      String? @db.VarChar(15)
+
+  pesanan       pesanan_pembelian @relation(fields: [pesanan_id], references: [id_pesanan], onDelete: Cascade)
+  satuan_barang satuan_barang     @relation(fields: [satuan_barang_id], references: [id_satuan_barang], onDelete: Cascade)
+
+  @@index([pesanan_id], map: "idx_detail_pesanan_pesanan_id")
+  @@index([satuan_barang_id], map: "idx_detail_pesanan_satuan_barang_id")
+  @@map("detail_pesanan")
+}
+
+model pembayaran_pemasok {
+  id_pembayaran_pemasok String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pesanan_id            String    @db.Uuid
+  termin_ke             Int       @default(1)
+  nominal               Decimal   @default(0) @db.Decimal(12, 2)
+  tanggal_jatuh_tempo   DateTime  @db.Date
+  tanggal_bayar         DateTime? @db.Timestamptz(6)
+  status                String    @default("belum_lunas") @db.VarChar(12)
+  keterangan            String?   @db.Text
+
+  pesanan pesanan_pembelian @relation(fields: [pesanan_id], references: [id_pesanan], onDelete: Cascade)
+
+  @@index([pesanan_id], map: "idx_pembayaran_pemasok_pesanan_id")
+  @@map("pembayaran_pemasok")
+}
+
 model mutasi_barang {
-  id_mutasi      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  pengguna_id    String?  @db.Uuid
-  pemasok_id     String?  @db.Uuid
-  jenis          String   @db.VarChar(10)
-  no_surat_jalan String?  @db.VarChar(30)
-  jenis_bayar    String?  @db.VarChar(10)
-  tujuan         String?  @db.VarChar(50)
-  alasan         String?  @db.Text
-  tanggal        DateTime @default(now()) @db.Timestamptz(6)
+  id_mutasi        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pengguna_id      String?  @db.Uuid
+  pesanan_id       String?  @db.Uuid
+  jenis            String   @db.VarChar(10)
+  no_surat_jalan   String?  @db.VarChar(30)
+  foto_surat_jalan String?  @db.Text
+  nama_pengantar   String?  @db.VarChar(50)
+  tujuan           String?  @db.VarChar(50)
+  alasan           String?  @db.Text
+  tanggal          DateTime @default(now()) @db.Timestamptz(6)
 
   pengguna             Pengguna?              @relation(fields: [pengguna_id], references: [id_pengguna], onDelete: SetNull)
-  pemasok              pemasok?               @relation(fields: [pemasok_id], references: [id_pemasok], onDelete: SetNull)
+  pesanan              pesanan_pembelian?     @relation(fields: [pesanan_id], references: [id_pesanan], onDelete: SetNull)
   detail_mutasi_barang detail_mutasi_barang[]
-  tagihan_pemasok      tagihan_pemasok[]
 
   @@index([pengguna_id], map: "idx_mutasi_barang_pengguna_id")
-  @@index([pemasok_id], map: "idx_mutasi_barang_pemasok_id")
+  @@index([pesanan_id], map: "idx_mutasi_barang_pesanan_id")
   @@map("mutasi_barang")
 }
 
@@ -238,12 +289,11 @@ model detail_mutasi_barang {
   id_detail_mutasi String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   mutasi_id        String  @db.Uuid
   barang_id        String  @db.Uuid
-  satuan_pembelian String  @default("Pcs") @db.VarChar(15)
-  jumlah           Decimal @default(1) @db.Decimal(15, 2)
-  harga_beli       Decimal @default(0) @db.Decimal(15, 2)
-  subtotal         Decimal @default(0) @db.Decimal(15, 2)
-  stok_sebelum     Decimal @default(0) @db.Decimal(15, 2)
-  stok_sesudah     Decimal @default(0) @db.Decimal(15, 2)
+  satuan           String  @default("Pcs") @db.VarChar(20)
+  jumlah           Decimal @default(1) @db.Decimal(10, 2)
+  jumlah_rusak     Decimal @default(0) @db.Decimal(10, 2)
+  stok_sebelum     Decimal @default(0) @db.Decimal(10, 2)
+  stok_sesudah     Decimal @default(0) @db.Decimal(10, 2)
 
   mutasi mutasi_barang @relation(fields: [mutasi_id], references: [id_mutasi], onDelete: Cascade)
   barang Barang        @relation(fields: [barang_id], references: [id_barang], onDelete: Cascade)
@@ -253,55 +303,24 @@ model detail_mutasi_barang {
   @@map("detail_mutasi_barang")
 }
 
-model tagihan_pemasok {
-  id_tagihan          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  pemasok_id          String   @db.Uuid
-  mutasi_id           String?  @db.Uuid
-  jumlah_tagihan      Decimal  @default(0) @db.Decimal(15, 2)
-  sisa_tagihan        Decimal  @default(0) @db.Decimal(15, 2)
-  tanggal_jatuh_tempo DateTime @db.Date
-  status              String   @default("belum_lunas") @db.VarChar(12)
-  created_at          DateTime @default(now()) @db.Timestamptz(6)
-
-  pemasok            pemasok              @relation(fields: [pemasok_id], references: [id_pemasok], onDelete: Cascade)
-  mutasi             mutasi_barang?       @relation(fields: [mutasi_id], references: [id_mutasi], onDelete: SetNull)
-  pembayaran_pemasok pembayaran_pemasok[]
-
-  @@index([pemasok_id], map: "idx_tagihan_pemasok_pemasok_id")
-  @@index([mutasi_id], map: "idx_tagihan_pemasok_mutasi_id")
-  @@map("tagihan_pemasok")
-}
-
-model pembayaran_pemasok {
-  id_pembayaran_pemasok String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tagihan_id            String   @db.Uuid
-  nominal               Decimal  @default(0) @db.Decimal(15, 2)
-  tanggal_bayar         DateTime @default(now()) @db.Timestamptz(6)
-  keterangan            String?  @db.Text
-
-  tagihan tagihan_pemasok @relation(fields: [tagihan_id], references: [id_tagihan], onDelete: Cascade)
-
-  @@index([tagihan_id], map: "idx_pembayaran_pemasok_tagihan_id")
-  @@map("pembayaran_pemasok")
-}
-
 model pengiriman {
   id_pengiriman     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   transaksi_id      String?   @db.Uuid
-  pengirim_id       String?   @db.Uuid
-  alamat_tujuan     String    @db.Text
+  pengguna_id       String?   @db.Uuid
+  alamat_tujuan     String    @db.VarChar(255)
   status            String    @default("belum_dikirim") @db.VarChar(20)
   foto_bukti_url    String?   @db.Text
+  foto_barang_url   String?   @db.Text
   alasan_penukaran  String?   @db.Text
   tanggal_penugasan DateTime  @default(now()) @db.Timestamptz(6)
   tanggal_terima    DateTime? @db.Timestamptz(6)
 
   transaksi       transaksi?        @relation(fields: [transaksi_id], references: [id_transaksi], onDelete: SetNull)
-  pengirim        Pengguna?         @relation(fields: [pengirim_id], references: [id_pengguna], onDelete: SetNull)
+  pengguna        Pengguna?         @relation(fields: [pengguna_id], references: [id_pengguna], onDelete: SetNull)
   laporan_kendala laporan_kendala[]
 
   @@index([transaksi_id], map: "idx_pengiriman_transaksi_id")
-  @@index([pengirim_id], map: "idx_pengiriman_pengirim_id")
+  @@index([pengguna_id], map: "idx_pengiriman_pengguna_id")
   @@map("pengiriman")
 }
 
@@ -324,7 +343,7 @@ model penukaran {
   status            String    @default("menunggu") @db.VarChar(15)
   alasan_penukaran  String?   @db.Text
   alasan_penolakan  String?   @db.Text
-  selisih_harga     Decimal   @default(0) @db.Decimal(15, 2)
+  selisih_harga     Decimal   @default(0) @db.Decimal(12, 2)
   tanggal_pengajuan DateTime  @default(now()) @db.Timestamptz(6)
   tanggal_selesai   DateTime? @db.Timestamptz(6)
 
@@ -340,10 +359,10 @@ model detail_penukaran {
   penukaran_id        String  @db.Uuid
   satuan_asal_id      String  @db.Uuid
   satuan_pengganti_id String  @db.Uuid
-  jumlah_kembali      Decimal @default(1) @db.Decimal(15, 2)
+  jumlah_kembali      Decimal @default(1) @db.Decimal(10, 2)
   kondisi_barang      String  @default("layak_jual") @db.VarChar(10)
-  jumlah_pengganti    Decimal @default(1) @db.Decimal(15, 2)
-  harga_pengganti     Decimal @default(0) @db.Decimal(15, 2)
+  jumlah_pengganti    Decimal @default(1) @db.Decimal(10, 2)
+  harga_pengganti     Decimal @default(0) @db.Decimal(12, 2)
 
   penukaran        penukaran     @relation(fields: [penukaran_id], references: [id_penukaran], onDelete: Cascade)
   satuan_asal      satuan_barang @relation("SatuanAsal", fields: [satuan_asal_id], references: [id_satuan_barang], onDelete: Cascade)

@@ -17,6 +17,7 @@ interface TabelDataPelangganProps {
   pelangganList: PelangganRow[];
   onEditPelanggan: (pelanggan: PelangganRow) => void;
   onDeletePelanggan: (pelanggan: PelangganRow) => void;
+  readOnly?: boolean;
 }
 
 export function TabelDataPelanggan({
@@ -25,6 +26,7 @@ export function TabelDataPelanggan({
   pelangganList,
   onEditPelanggan,
   onDeletePelanggan,
+  readOnly = false,
 }: TabelDataPelangganProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -69,7 +71,9 @@ export function TabelDataPelanggan({
                   <th className="py-3 px-4">Alamat</th>
                   <th className="py-3 px-4 text-right">Batas Kasbon</th>
                   <th className="py-3 px-4 text-center">Status Kasbon</th>
-                  <th className="py-3 px-4 text-center">Aksi</th>
+                  {!readOnly && (
+                    <th className="py-3 px-4 text-center">Aksi</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 text-sm">
@@ -93,26 +97,28 @@ export function TabelDataPelanggan({
                     <td className="py-3 px-4 text-center">
                       <StatusBadge status={p.status_kasbon} tone="success" />
                     </td>
-                    <td className="py-3 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <button
-                          type="button"
-                          aria-label={`Ubah ${p.nama}`}
-                          onClick={() => onEditPelanggan(p)}
-                          className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-blue-600 rounded cursor-pointer"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Hapus ${p.nama}`}
-                          onClick={() => onDeletePelanggan(p)}
-                          className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-red-600 rounded cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
+                    {!readOnly && (
+                      <td className="py-3 px-4 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Ubah ${p.nama}`}
+                            onClick={() => onEditPelanggan(p)}
+                            className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-blue-600 rounded cursor-pointer"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Hapus ${p.nama}`}
+                            onClick={() => onDeletePelanggan(p)}
+                            className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-red-600 rounded cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

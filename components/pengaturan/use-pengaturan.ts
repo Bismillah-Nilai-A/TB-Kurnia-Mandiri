@@ -21,7 +21,7 @@ import {
 } from "./layanan-pengaturan";
 
 export function usePengaturan() {
-  const [activeTab, setActiveTab] = useState<TabPengaturan>("sistem");
+  const [activeTab, setActiveTab] = useState<TabPengaturan>("pengguna");
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

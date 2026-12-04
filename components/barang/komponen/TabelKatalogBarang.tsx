@@ -26,6 +26,7 @@ interface TabelKatalogBarangProps {
   setBarcodeItem: (item: BarangRow | null) => void;
   openEditModal: (item: BarangRow) => void;
   handleDeleteBarang: (item: BarangRow) => void;
+  readOnly?: boolean;
 }
 
 export function TabelKatalogBarang({
@@ -42,6 +43,7 @@ export function TabelKatalogBarang({
   setBarcodeItem,
   openEditModal,
   handleDeleteBarang,
+  readOnly = false,
 }: TabelKatalogBarangProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -118,7 +120,9 @@ export function TabelKatalogBarang({
                       <th className="py-3 px-3 text-right">Harga Jual</th>
                       <th className="py-3 px-3 text-right">Stok</th>
                       <th className="py-3 px-3 text-center">Status</th>
-                      <th className="py-3 px-3 text-center">Aksi</th>
+                      {!readOnly && (
+                        <th className="py-3 px-3 text-center">Aksi</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 text-sm">
@@ -156,37 +160,39 @@ export function TabelKatalogBarang({
                           <td className="py-2.5 px-3 text-center">
                             <StatusBadge status={isLow ? "menipis" : "aman"} />
                           </td>
-                          <td className="py-2.5 px-3">
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                type="button"
-                                title="Cetak Label Barcode"
-                                aria-label={`Cetak barcode ${item.nama}`}
-                                onClick={() => setBarcodeItem(item)}
-                                className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded cursor-pointer"
-                              >
-                                <Barcode className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Ubah Barang"
-                                aria-label={`Ubah ${item.nama}`}
-                                onClick={() => openEditModal(item)}
-                                className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded cursor-pointer"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Hapus Barang"
-                                aria-label={`Hapus ${item.nama}`}
-                                onClick={() => handleDeleteBarang(item)}
-                                className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
+                          {!readOnly && (
+                            <td className="py-2.5 px-3">
+                              <div className="flex items-center justify-center gap-1">
+                                <button
+                                  type="button"
+                                  title="Cetak Label Barcode"
+                                  aria-label={`Cetak barcode ${item.nama}`}
+                                  onClick={() => setBarcodeItem(item)}
+                                  className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded cursor-pointer"
+                                >
+                                  <Barcode className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Ubah Barang"
+                                  aria-label={`Ubah ${item.nama}`}
+                                  onClick={() => openEditModal(item)}
+                                  className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded cursor-pointer"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Hapus Barang"
+                                  aria-label={`Hapus ${item.nama}`}
+                                  onClick={() => handleDeleteBarang(item)}
+                                  className="h-9 w-9 inline-flex items-center justify-center text-gray-500 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

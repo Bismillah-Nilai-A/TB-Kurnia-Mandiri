@@ -28,6 +28,7 @@ import type {
 } from "../layanan-pengiriman";
 
 interface TabelPengirimanProps {
+  canProcessFieldActions?: boolean;
   loading: boolean;
   list: PengirimanRow[];
   filtered: PengirimanRow[];
@@ -43,6 +44,7 @@ interface TabelPengirimanProps {
 }
 
 export function TabelPengiriman({
+  canProcessFieldActions = true,
   loading,
   list,
   filtered,
@@ -99,7 +101,9 @@ export function TabelPengiriman({
                       <th className="py-3 px-4">Alamat Tujuan</th>
                       <th className="py-3 px-4 text-center">Status</th>
                       <th className="py-3 px-4">Bukti / Catatan</th>
-                      <th className="py-3 px-4 text-center">Aksi</th>
+                      {canProcessFieldActions && (
+                        <th className="py-3 px-4 text-center">Aksi Lapangan</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 text-sm">
@@ -131,11 +135,11 @@ export function TabelPengiriman({
                                   )?.no_nota || item.transaksi_id.slice(0, 8)}
                                 </span>
                               )}
-                              {item.pengirim_id && (
+                              {item.pengguna_id && (
                                 <span>
                                   Kurir:{" "}
                                   {pengirimList.find(
-                                    (d) => d.id === item.pengirim_id
+                                    (d) => d.id === item.pengguna_id
                                   )?.nama || "Petugas"}
                                 </span>
                               )}
@@ -190,19 +194,52 @@ export function TabelPengiriman({
                               )}
                             </div>
                           </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                              {item.status === "belum_dikirim" && (
-                                <Button
-                                  size="sm"
-                                  onClick={() => onMulaiKirim(item)}
-                                >
-                                  <Truck className="w-3.5 h-3.5" />
-                                  <span>Berangkat</span>
-                                </Button>
-                              )}
-                              {item.status !== "diterima" ? (
-                                <>
+                          {canProcessFieldActions && (
+                            <td className="py-3 px-4">
+                              <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                                {item.status === "belum_dikirim" && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => onMulaiKirim(item)}
+                                  >
+                                    <Truck className="w-3.5 h-3.5" />
+                                    <span>Berangkat</span>
+                                  </Button>
+                                )}
+                                {item.status !== "diterima" ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() =>
+                                        onOpenActionModal(item, "diterima")
+                                      }
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                      <span>Terima</span>
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() =>
+                                        onOpenActionModal(item, "kendala")
+                                      }
+                                    >
+                                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                                      <span>Kendala</span>
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() =>
+                                        onOpenActionModal(item, "retur")
+                                      }
+                                    >
+                                      <RotateCcw className="w-3.5 h-3.5 text-red-600" />
+                                      <span>Ajukan Tukar</span>
+                                    </Button>
+                                  </>
+                                ) : (
                                   <Button
                                     size="sm"
                                     variant="secondary"
@@ -210,44 +247,13 @@ export function TabelPengiriman({
                                       onOpenActionModal(item, "diterima")
                                     }
                                   >
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                    <span>Terima</span>
+                                    <Camera className="w-3.5 h-3.5 text-blue-600" />
+                                    <span>Ubah Bukti</span>
                                   </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    onClick={() =>
-                                      onOpenActionModal(item, "kendala")
-                                    }
-                                  >
-                                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                                    <span>Kendala</span>
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    onClick={() =>
-                                      onOpenActionModal(item, "retur")
-                                    }
-                                  >
-                                    <RotateCcw className="w-3.5 h-3.5 text-red-600" />
-                                    <span>Retur</span>
-                                  </Button>
-                                </>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  onClick={() =>
-                                    onOpenActionModal(item, "diterima")
-                                  }
-                                >
-                                  <Camera className="w-3.5 h-3.5 text-blue-600" />
-                                  <span>Ubah Bukti</span>
-                                </Button>
-                              )}
-                            </div>
-                          </td>
+                                )}
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

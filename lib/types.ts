@@ -170,6 +170,7 @@ export type Database = {
         Row: {
           id_notifikasi: string;
           id?: string;
+          pengguna_id: string | null;
           jenis: string;
           penerima: string;
           saluran: NotificationChannel;
@@ -179,6 +180,7 @@ export type Database = {
         };
         Insert: {
           id_notifikasi?: string;
+          pengguna_id?: string | null;
           jenis: string;
           penerima: string;
           saluran?: NotificationChannel;
@@ -188,6 +190,7 @@ export type Database = {
         };
         Update: {
           id_notifikasi?: string;
+          pengguna_id?: string | null;
           jenis?: string;
           penerima?: string;
           saluran?: NotificationChannel;
@@ -238,8 +241,6 @@ export type Database = {
           jumlah_kasbon: number;
           status: StatusKasbon;
           alasan_penolakan: string | null;
-          tanggal_pengajuan: string;
-          tanggal_keputusan: string | null;
         };
         Insert: {
           id_kasbon?: string;
@@ -248,8 +249,6 @@ export type Database = {
           jumlah_kasbon: number;
           status?: StatusKasbon;
           alasan_penolakan?: string | null;
-          tanggal_pengajuan?: string;
-          tanggal_keputusan?: string | null;
         };
         Update: {
           id_kasbon?: string;
@@ -258,8 +257,6 @@ export type Database = {
           jumlah_kasbon?: number;
           status?: StatusKasbon;
           alasan_penolakan?: string | null;
-          tanggal_pengajuan?: string;
-          tanggal_keputusan?: string | null;
         };
       };
       transaksi: {
@@ -451,30 +448,6 @@ export type Database = {
           harga_jual_awal?: number;
         };
       };
-      rencana_restok: {
-        Row: {
-          id_restok: string;
-          id?: string;
-          barang_id: string;
-          jumlah_restok: number;
-          status: StatusRestok | string;
-          tanggal: string;
-        };
-        Insert: {
-          id_restok?: string;
-          barang_id: string;
-          jumlah_restok: number;
-          status?: StatusRestok | string;
-          tanggal?: string;
-        };
-        Update: {
-          id_restok?: string;
-          barang_id?: string;
-          jumlah_restok?: number;
-          status?: StatusRestok | string;
-          tanggal?: string;
-        };
-      };
       pemasok: {
         Row: {
           id_pemasok: string;
@@ -499,15 +472,100 @@ export type Database = {
           created_at?: string;
         };
       };
+      pesanan_pembelian: {
+        Row: {
+          id_pesanan: string;
+          id?: string;
+          pemasok_id: string;
+          pengguna_id: string | null;
+          no_pesanan: string;
+          nama_sales: string | null;
+          tanggal_pesan: string;
+          jenis_bayar: "tunai" | "tempo";
+          total: number;
+          sisa_tagihan: number;
+          status_barang: string;
+          status_bayar: string;
+        };
+        Insert: {
+          id_pesanan?: string;
+          pemasok_id: string;
+          pengguna_id?: string | null;
+          no_pesanan: string;
+          nama_sales?: string | null;
+          tanggal_pesan?: string;
+          jenis_bayar?: "tunai" | "tempo";
+          total?: number;
+          sisa_tagihan?: number;
+          status_barang?: string;
+          status_bayar?: string;
+        };
+        Update: {
+          id_pesanan?: string;
+          pemasok_id?: string;
+          pengguna_id?: string | null;
+          no_pesanan?: string;
+          nama_sales?: string | null;
+          tanggal_pesan?: string;
+          jenis_bayar?: "tunai" | "tempo";
+          total?: number;
+          sisa_tagihan?: number;
+          status_barang?: string;
+          status_bayar?: string;
+        };
+      };
+      detail_pesanan: {
+        Row: {
+          id_detail_pesanan: string;
+          id?: string;
+          pesanan_id: string;
+          satuan_barang_id: string;
+          jumlah_pesan: number;
+          harga_beli: number;
+          jumlah_diterima: number;
+          subtotal: number;
+          jumlah_retur: number;
+          alasan_retur: string | null;
+          foto_retur: string | null;
+          status_retur: string | null;
+        };
+        Insert: {
+          id_detail_pesanan?: string;
+          pesanan_id: string;
+          satuan_barang_id: string;
+          jumlah_pesan?: number;
+          harga_beli?: number;
+          jumlah_diterima?: number;
+          subtotal?: number;
+          jumlah_retur?: number;
+          alasan_retur?: string | null;
+          foto_retur?: string | null;
+          status_retur?: string | null;
+        };
+        Update: {
+          id_detail_pesanan?: string;
+          pesanan_id?: string;
+          satuan_barang_id?: string;
+          jumlah_pesan?: number;
+          harga_beli?: number;
+          jumlah_diterima?: number;
+          subtotal?: number;
+          jumlah_retur?: number;
+          alasan_retur?: string | null;
+          foto_retur?: string | null;
+          status_retur?: string | null;
+        };
+      };
       mutasi_barang: {
         Row: {
           id_mutasi: string;
           id?: string;
           pengguna_id: string | null;
-          pemasok_id: string | null;
+          pesanan_id: string | null;
           jenis: "masuk" | "keluar";
           no_surat_jalan: string | null;
-          jenis_bayar: "tunai" | "tempo" | null;
+          foto_surat_jalan: string | null;
+          nama_pengantar: string | null;
           tujuan: string | null;
           alasan: string | null;
           tanggal: string;
@@ -515,10 +573,11 @@ export type Database = {
         Insert: {
           id_mutasi?: string;
           pengguna_id?: string | null;
-          pemasok_id?: string | null;
+          pesanan_id?: string | null;
           jenis: "masuk" | "keluar";
           no_surat_jalan?: string | null;
-          jenis_bayar?: "tunai" | "tempo" | null;
+          foto_surat_jalan?: string | null;
+          nama_pengantar?: string | null;
           tujuan?: string | null;
           alasan?: string | null;
           tanggal?: string;
@@ -526,10 +585,11 @@ export type Database = {
         Update: {
           id_mutasi?: string;
           pengguna_id?: string | null;
-          pemasok_id?: string | null;
+          pesanan_id?: string | null;
           jenis?: "masuk" | "keluar";
           no_surat_jalan?: string | null;
-          jenis_bayar?: "tunai" | "tempo" | null;
+          foto_surat_jalan?: string | null;
+          nama_pengantar?: string | null;
           tujuan?: string | null;
           alasan?: string | null;
           tanggal?: string;
@@ -541,10 +601,9 @@ export type Database = {
           id?: string;
           mutasi_id: string;
           barang_id: string;
-          satuan_pembelian: string;
+          satuan: string;
           jumlah: number;
-          harga_beli: number;
-          subtotal: number;
+          jumlah_rusak: number;
           stok_sebelum: number;
           stok_sesudah: number;
         };
@@ -552,10 +611,9 @@ export type Database = {
           id_detail_mutasi?: string;
           mutasi_id: string;
           barang_id: string;
-          satuan_pembelian: string;
+          satuan: string;
           jumlah: number;
-          harga_beli?: number;
-          subtotal?: number;
+          jumlah_rusak?: number;
           stok_sebelum?: number;
           stok_sesudah?: number;
         };
@@ -563,68 +621,43 @@ export type Database = {
           id_detail_mutasi?: string;
           mutasi_id?: string;
           barang_id?: string;
-          satuan_pembelian?: string;
+          satuan?: string;
           jumlah?: number;
-          harga_beli?: number;
-          subtotal?: number;
+          jumlah_rusak?: number;
           stok_sebelum?: number;
           stok_sesudah?: number;
-        };
-      };
-      tagihan_pemasok: {
-        Row: {
-          id_tagihan: string;
-          id?: string;
-          pemasok_id: string;
-          mutasi_id: string | null;
-          jumlah_tagihan: number;
-          sisa_tagihan: number;
-          tanggal_jatuh_tempo: string;
-          status: StatusTagihanPemasok | string;
-          created_at: string;
-        };
-        Insert: {
-          id_tagihan?: string;
-          pemasok_id: string;
-          mutasi_id?: string | null;
-          jumlah_tagihan: number;
-          sisa_tagihan: number;
-          tanggal_jatuh_tempo: string;
-          status?: StatusTagihanPemasok | string;
-          created_at?: string;
-        };
-        Update: {
-          id_tagihan?: string;
-          pemasok_id?: string;
-          mutasi_id?: string | null;
-          jumlah_tagihan?: number;
-          sisa_tagihan?: number;
-          tanggal_jatuh_tempo?: string;
-          status?: StatusTagihanPemasok | string;
-          created_at?: string;
         };
       };
       pembayaran_pemasok: {
         Row: {
           id_pembayaran_pemasok: string;
           id?: string;
-          tagihan_id: string;
+          pesanan_id: string;
+          termin_ke: number;
           nominal: number;
-          tanggal_bayar: string;
+          tanggal_jatuh_tempo: string;
+          tanggal_bayar: string | null;
+          status: StatusTagihanPemasok | string;
           keterangan: string | null;
         };
         Insert: {
           id_pembayaran_pemasok?: string;
-          tagihan_id: string;
+          pesanan_id: string;
+          termin_ke?: number;
           nominal: number;
-          tanggal_bayar?: string;
+          tanggal_jatuh_tempo: string;
+          tanggal_bayar?: string | null;
+          status?: StatusTagihanPemasok | string;
           keterangan?: string | null;
         };
         Update: {
           id_pembayaran_pemasok?: string;
-          tagihan_id?: string;
+          pesanan_id?: string;
+          termin_ke?: number;
           nominal?: number;
-          tanggal_bayar?: string;
+          tanggal_jatuh_tempo?: string;
+          tanggal_bayar?: string | null;
+          status?: StatusTagihanPemasok | string;
           keterangan?: string | null;
         };
       };
@@ -633,10 +666,11 @@ export type Database = {
           id_pengiriman: string;
           id?: string;
           transaksi_id: string | null;
-          pengirim_id: string | null;
+          pengguna_id: string | null;
           alamat_tujuan: string;
           status: StatusPengiriman;
           foto_bukti_url: string | null;
+          foto_barang_url: string | null;
           alasan_penukaran: string | null;
           tanggal_penugasan: string;
           tanggal_terima: string | null;
@@ -644,10 +678,11 @@ export type Database = {
         Insert: {
           id_pengiriman?: string;
           transaksi_id?: string | null;
-          pengirim_id?: string | null;
+          pengguna_id?: string | null;
           alamat_tujuan: string;
           status?: StatusPengiriman;
           foto_bukti_url?: string | null;
+          foto_barang_url?: string | null;
           alasan_penukaran?: string | null;
           tanggal_penugasan?: string;
           tanggal_terima?: string | null;
@@ -655,10 +690,11 @@ export type Database = {
         Update: {
           id_pengiriman?: string;
           transaksi_id?: string | null;
-          pengirim_id?: string | null;
+          pengguna_id?: string | null;
           alamat_tujuan?: string;
           status?: StatusPengiriman;
           foto_bukti_url?: string | null;
+          foto_barang_url?: string | null;
           alasan_penukaran?: string | null;
           tanggal_penugasan?: string;
           tanggal_terima?: string | null;

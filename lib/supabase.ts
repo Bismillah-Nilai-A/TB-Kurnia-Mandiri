@@ -27,6 +27,9 @@ export function setCurrentSessionUser(user: POSUser) {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
+      window.dispatchEvent(
+        new CustomEvent("cvkm-session-change", { detail: user })
+      );
     } catch {
       // Ignore storage error
     }
@@ -38,6 +41,9 @@ export function clearSessionUser() {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      window.dispatchEvent(
+        new CustomEvent("cvkm-session-change", { detail: null })
+      );
     } catch {
       // Ignore storage error
     }

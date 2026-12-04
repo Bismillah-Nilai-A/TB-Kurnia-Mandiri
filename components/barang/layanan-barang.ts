@@ -4,19 +4,27 @@ import type { Database } from "@/lib/types";
 export type SatuanBarangRow =
   Database["public"]["Tables"]["satuan_barang"]["Row"];
 export type PemasokRow = Database["public"]["Tables"]["pemasok"]["Row"];
-export type TagihanPemasokRow =
-  Database["public"]["Tables"]["tagihan_pemasok"]["Row"] & {
+export type TagihanPemasokRow = {
+  id_tagihan: string;
+  id: string;
+  id_pesanan: string;
+  pemasok_id: string;
+  mutasi_id: string | null;
+  jumlah_tagihan: number;
+  sisa_tagihan: number;
+  tanggal_jatuh_tempo: string;
+  status: string;
+  created_at: string;
+  pemasok?: { nama: string; kontak?: string | null } | null;
+  mutasi?: { no_surat_jalan: string | null; tanggal: string } | null;
+  pembayaran_pemasok?: Array<{
+    id_pembayaran_pemasok: string;
     id: string;
-    pemasok?: { nama: string; kontak?: string | null } | null;
-    mutasi?: { no_surat_jalan: string | null; tanggal: string } | null;
-    pembayaran_pemasok?: Array<{
-      id_pembayaran_pemasok: string;
-      id: string;
-      nominal: number;
-      tanggal_bayar: string;
-      keterangan: string | null;
-    }>;
-  };
+    nominal: number;
+    tanggal_bayar: string;
+    keterangan: string | null;
+  }>;
+};
 
 export type BarangRow = Database["public"]["Tables"]["barang"]["Row"] & {
   id: string;
@@ -227,34 +235,36 @@ export async function fetchAllBarangData(): Promise<{
       .from("detail_mutasi_barang")
       .select(
         `
-        id_detail_mutasi, satuan_pembelian, jumlah, harga_beli, subtotal, stok_sebelum, stok_sesudah,
-        mutasi:mutasi_barang(id_mutasi, jenis, pemasok_id, no_surat_jalan, jenis_bayar, tujuan, alasan, tanggal, pemasok:pemasok_id(nama)),
-        barang:barang_id(kode_barang, nama, satuan_dasar)
+        id_detail_mutasi, satuan, jumlah, jumlah_rusak, stok_sebelum, stok_sesudah,
+        mutasi:mutasi_barang(id_mutasi, jenis, pesanan_id, no_surat_jalan, foto_surat_jalan, nama_pengantar, tujuan, alasan, tanggal, pesanan:pesanan_id(pemasok_id, jenis_bayar, pemasok:pemasok_id(nama))),
+        barang:barang_id(kode_barang, nama, satuan_dasar, harga_beli)
       `
       )
       .order("id_detail_mutasi", { ascending: false })
       .limit(100),
     supabase
-      .from("rencana_restok")
+      .from("detail_pesanan")
       .select(
         `
-        id_restok, barang_id, jumlah_restok, status, tanggal,
-        barang:barang_id(kode_barang, nama, stok, stok_minimum, satuan_dasar)
+        id_detail_pesanan, pesanan_id, jumlah_pesan,
+        pesanan:pesanan_id(id_pesanan, status_barang, tanggal_pesan),
+        satuan_barang:satuan_barang_id(barang_id, barang:barang_id(kode_barang, nama, stok, stok_minimum, satuan_dasar))
       `
       )
-      .order("tanggal", { ascending: false }),
+      .order("id_detail_pesanan", { ascending: false }),
     supabase.from("pemasok").select("*").order("nama", { ascending: true }),
     supabase
-      .from("tagihan_pemasok")
+      .from("pesanan_pembelian")
       .select(
         `
         *,
         pemasok:pemasok_id(nama, kontak),
-        mutasi:mutasi_id(no_surat_jalan, tanggal),
-        pembayaran_pemasok(id_pembayaran_pemasok, nominal, tanggal_bayar, keterangan)
+        mutasi_barang(no_surat_jalan, tanggal),
+        pembayaran_pemasok(id_pembayaran_pemasok, termin_ke, nominal, tanggal_jatuh_tempo, tanggal_bayar, status, keterangan)
       `
       )
-      .order("tanggal_jatuh_tempo", { ascending: true }),
+      .eq("jenis_bayar", "tempo")
+      .order("tanggal_pesan", { ascending: false }),
   ]);
 
   if (brgRes.error) throw brgRes.error;
@@ -268,16 +278,18 @@ export async function fetchAllBarangData(): Promise<{
   ).map((m) => {
     const rawMut = (m.mutasi as Record<string, unknown>) || null;
     const rawBrg = (m.barang as Record<string, unknown>) || null;
-    const pmk = (rawMut?.pemasok as Record<string, unknown>) || null;
-    const hargaBeli = Number(m.harga_beli ?? 0);
-    const subtotal = Number(m.subtotal ?? 0);
+    const rawPes = (rawMut?.pesanan as Record<string, unknown>) || null;
+    const pmk = (rawPes?.pemasok as Record<string, unknown>) || null;
+    const jumlah = Number(m.jumlah ?? 0);
+    const hargaBeli = Number(rawBrg?.harga_beli ?? 0);
+    const subtotal = jumlah * hargaBeli;
     const idDetailMutasi = String(m.id_detail_mutasi || m.id);
 
     return {
       id: idDetailMutasi,
       id_detail_mutasi: idDetailMutasi,
-      satuan_pembelian: String(m.satuan_pembelian || "Pcs"),
-      jumlah: Number(m.jumlah ?? 0),
+      satuan_pembelian: String(m.satuan || "Pcs"),
+      jumlah,
       harga_beli: hargaBeli,
       subtotal,
       stok_sebelum: Number(m.stok_sebelum ?? 0),
@@ -290,12 +302,12 @@ export async function fetchAllBarangData(): Promise<{
             id: String(rawMut.id_mutasi || rawMut.id),
             id_mutasi: String(rawMut.id_mutasi || rawMut.id),
             jenis: (rawMut.jenis as "masuk" | "keluar") || "masuk",
-            pemasok_id: rawMut.pemasok_id ? String(rawMut.pemasok_id) : null,
+            pemasok_id: rawPes?.pemasok_id ? String(rawPes.pemasok_id) : null,
             no_surat_jalan: rawMut.no_surat_jalan
               ? String(rawMut.no_surat_jalan)
               : null,
             jenis_bayar:
-              (rawMut.jenis_bayar as "tunai" | "tempo" | null) || null,
+              (rawPes?.jenis_bayar as "tunai" | "tempo" | null) || null,
             tujuan: rawMut.tujuan ? String(rawMut.tujuan) : null,
             alasan: rawMut.alasan ? String(rawMut.alasan) : null,
             tanggal: String(rawMut.tanggal),
@@ -320,16 +332,18 @@ export async function fetchAllBarangData(): Promise<{
   const restokList: RestokJoined[] = (
     (rstRes.data || []) as Array<Record<string, unknown>>
   ).map((r) => {
-    const rawBrg = (r.barang as Record<string, unknown>) || null;
-    const jumlahRestok = Number(r.jumlah_restok ?? 0);
-    const idRestok = String(r.id_restok || r.id);
+    const rawPes = (r.pesanan as Record<string, unknown>) || null;
+    const rawSat = (r.satuan_barang as Record<string, unknown>) || null;
+    const rawBrg = (rawSat?.barang as Record<string, unknown>) || null;
+    const jumlahRestok = Number(r.jumlah_pesan ?? 0);
+    const idPesanan = String(rawPes?.id_pesanan || r.pesanan_id || r.id_detail_pesanan);
     return {
-      id: idRestok,
-      id_restok: idRestok,
-      barang_id: String(r.barang_id),
+      id: idPesanan,
+      id_restok: idPesanan,
+      barang_id: String(rawSat?.barang_id || ""),
       jumlah_restok: jumlahRestok,
-      status: String(r.status || "direncanakan"),
-      tanggal: String(r.tanggal),
+      status: String(rawPes?.status_barang || "menunggu"),
+      tanggal: String(rawPes?.tanggal_pesan || new Date().toISOString()),
       barang: rawBrg
         ? {
             kode_barang: String(rawBrg.kode_barang),
@@ -355,19 +369,46 @@ export async function fetchAllBarangData(): Promise<{
   const tagihanPemasokList: TagihanPemasokRow[] = (
     (tghRes.data || []) as Array<Record<string, unknown>>
   ).map((t) => {
-    const pbList = Array.isArray(t.pembayaran_pemasok)
-      ? (t.pembayaran_pemasok as Array<Record<string, unknown>>).map((pb) => ({
-          id_pembayaran_pemasok: String(pb.id_pembayaran_pemasok || pb.id),
-          id: String(pb.id_pembayaran_pemasok || pb.id),
-          nominal: Number(pb.nominal || 0),
-          tanggal_bayar: String(pb.tanggal_bayar),
-          keterangan: pb.keterangan ? String(pb.keterangan) : null,
-        }))
+    const pbRaw = Array.isArray(t.pembayaran_pemasok)
+      ? (t.pembayaran_pemasok as Array<Record<string, unknown>>)
       : [];
+    const pbList = pbRaw
+      .filter((pb) => pb.tanggal_bayar)
+      .map((pb) => ({
+        id_pembayaran_pemasok: String(pb.id_pembayaran_pemasok || pb.id),
+        id: String(pb.id_pembayaran_pemasok || pb.id),
+        nominal: Number(pb.nominal || 0),
+        tanggal_bayar: String(pb.tanggal_bayar),
+        keterangan: pb.keterangan ? String(pb.keterangan) : null,
+      }));
+    const firstDue = pbRaw[0]?.tanggal_jatuh_tempo
+      ? String(pbRaw[0].tanggal_jatuh_tempo)
+      : String(t.tanggal_pesan || new Date().toISOString()).slice(0, 10);
+    const mutArr = Array.isArray(t.mutasi_barang)
+      ? (t.mutasi_barang as Array<Record<string, unknown>>)
+      : [];
+    const firstMut = mutArr[0] || null;
+    const idPesanan = String(t.id_pesanan || t.id);
     return {
-      ...(t as unknown as TagihanPemasokRow),
-      id_tagihan: String(t.id_tagihan || t.id),
-      id: String(t.id_tagihan || t.id),
+      id_tagihan: idPesanan,
+      id: idPesanan,
+      id_pesanan: idPesanan,
+      pemasok_id: String(t.pemasok_id),
+      mutasi_id: null,
+      jumlah_tagihan: Number(t.total || 0),
+      sisa_tagihan: Number(t.sisa_tagihan || 0),
+      tanggal_jatuh_tempo: firstDue,
+      status: String(t.status_bayar || "belum_lunas"),
+      created_at: String(t.tanggal_pesan || new Date().toISOString()),
+      pemasok: (t.pemasok as { nama: string; kontak?: string | null } | null) || null,
+      mutasi: firstMut
+        ? {
+            no_surat_jalan: firstMut.no_surat_jalan
+              ? String(firstMut.no_surat_jalan)
+              : null,
+            tanggal: String(firstMut.tanggal),
+          }
+        : null,
       pembayaran_pemasok: pbList,
     };
   });
@@ -560,18 +601,64 @@ export async function simpanMutasiKeDatabase(
     }
   }
 
+  let pesananId: string | null = null;
+  if (mutasiForm.jenis === "masuk" && pemasokId) {
+    const isTempo = mutasiForm.jenis_bayar === "tempo";
+    const { data: pesHeader, error: pesErr } = await supabase
+      .from("pesanan_pembelian")
+      .insert({
+        pemasok_id: pemasokId,
+        pengguna_id: user?.id || null,
+        no_pesanan: `PO-${Date.now().toString().slice(-8)}`,
+        tanggal_pesan: new Date().toISOString(),
+        jenis_bayar: isTempo ? "tempo" : "tunai",
+        total: subtotal,
+        sisa_tagihan: isTempo ? subtotal : 0,
+        status_barang: "diterima",
+        status_bayar: isTempo ? "belum_lunas" : "lunas",
+      })
+      .select("id_pesanan")
+      .single();
+    if (!pesErr && pesHeader) {
+      pesananId = pesHeader.id_pesanan;
+      const satuanId =
+        targetItem.satuan_utama_id || targetItem.satuan_barang?.[0]?.id_satuan_barang;
+      if (satuanId) {
+        await supabase.from("detail_pesanan").insert({
+          pesanan_id: pesananId,
+          satuan_barang_id: satuanId,
+          jumlah_pesan: qty,
+          harga_beli: hargaBeliSatuan,
+          jumlah_diterima: qty,
+          subtotal,
+        });
+      }
+      if (isTempo) {
+        const defaultDue = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10);
+        await supabase.from("pembayaran_pemasok").insert({
+          pesanan_id: pesananId,
+          termin_ke: 1,
+          nominal: subtotal,
+          tanggal_jatuh_tempo: mutasiForm.tanggal_jatuh_tempo || defaultDue,
+          status: "belum_lunas",
+          keterangan: "Tagihan pembelian tempo",
+        });
+      }
+    }
+  }
+
   // 1. Insert mutasi_barang header sesuai Class Diagram
   const { data: mutHeader, error: mutErr } = await supabase
     .from("mutasi_barang")
     .insert({
       pengguna_id: user?.id || null,
-      pemasok_id: mutasiForm.jenis === "masuk" ? pemasokId : null,
+      pesanan_id: mutasiForm.jenis === "masuk" ? pesananId : null,
       jenis: mutasiForm.jenis,
       no_surat_jalan: (
         mutasiForm.no_referensi || `SJ-${Date.now().toString().slice(-6)}`
       ).slice(0, 30),
-      jenis_bayar:
-        mutasiForm.jenis === "masuk" ? mutasiForm.jenis_bayar || "tunai" : null,
       tujuan:
         mutasiForm.jenis === "keluar"
           ? (mutasiForm.tujuan || "Operasional Toko").slice(0, 50)
@@ -590,33 +677,13 @@ export async function simpanMutasiKeDatabase(
   const { error: detErr } = await supabase.from("detail_mutasi_barang").insert({
     mutasi_id: mutasiId,
     barang_id: targetBarangId,
-    satuan_pembelian: targetItem.satuan_pembelian || targetItem.satuan_dasar,
+    satuan: targetItem.satuan_pembelian || targetItem.satuan_dasar,
     jumlah: qty,
-    harga_beli: hargaBeliSatuan,
-    subtotal,
+    jumlah_rusak: 0,
     stok_sebelum: stokSebelum,
     stok_sesudah: stokSesudah,
   });
   if (detErr) throw detErr;
-
-  // 3. Jika Barang Masuk dengan Pembayaran Tempo -> Simpan ke tagihan_pemasok (Activity Diagram Kasir Bagian 2)
-  if (
-    mutasiForm.jenis === "masuk" &&
-    mutasiForm.jenis_bayar === "tempo" &&
-    pemasokId
-  ) {
-    const defaultDue = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-    await supabase.from("tagihan_pemasok").insert({
-      pemasok_id: pemasokId,
-      mutasi_id: mutasiId,
-      jumlah_tagihan: subtotal,
-      sisa_tagihan: subtotal,
-      tanggal_jatuh_tempo: mutasiForm.tanggal_jatuh_tempo || defaultDue,
-      status: "belum_lunas",
-    });
-  }
 
   // 4. Update stok barang
   const { error: updErr } = await supabase
@@ -655,33 +722,66 @@ export async function simpanRestokKeDatabase(
   items: BarangRow[]
 ): Promise<void> {
   const targetItem = items.find((i) => i.id === restokForm.barang_id);
-  if (!targetItem) throw new Error("Pilih barang untuk rencana restok.");
+  if (!targetItem) throw new Error("Pilih barang untuk pesanan pembelian.");
 
+  const user = await getCurrentUser();
   const qty = Number(restokForm.restok) || 10;
-  const { error: rstErr } = await supabase.from("rencana_restok").insert({
-    barang_id: targetItem.id,
-    jumlah_restok: qty,
-    status: "direncanakan",
-    tanggal: new Date().toISOString(),
-  });
-  if (rstErr) throw rstErr;
+  const { data: firstSup } = await supabase
+    .from("pemasok")
+    .select("id_pemasok")
+    .limit(1)
+    .maybeSingle();
+  if (!firstSup?.id_pemasok) {
+    throw new Error("Tambahkan data pemasok terlebih dahulu.");
+  }
+
+  const total = qty * Number(targetItem.harga_beli || 0);
+  const { data: pesHeader, error: pesErr } = await supabase
+    .from("pesanan_pembelian")
+    .insert({
+      pemasok_id: firstSup.id_pemasok,
+      pengguna_id: user?.id || null,
+      no_pesanan: `PO-${Date.now().toString().slice(-8)}`,
+      tanggal_pesan: new Date().toISOString(),
+      jenis_bayar: "tunai",
+      total,
+      sisa_tagihan: 0,
+      status_barang: "menunggu",
+      status_bayar: "belum_lunas",
+    })
+    .select("id_pesanan")
+    .single();
+  if (pesErr || !pesHeader) throw pesErr || new Error("Gagal membuat pesanan pembelian.");
+
+  const satuanId =
+    targetItem.satuan_utama_id || targetItem.satuan_barang?.[0]?.id_satuan_barang;
+  if (satuanId) {
+    const { error: detErr } = await supabase.from("detail_pesanan").insert({
+      pesanan_id: pesHeader.id_pesanan,
+      satuan_barang_id: satuanId,
+      jumlah_pesan: qty,
+      harga_beli: Number(targetItem.harga_beli || 0),
+      subtotal: total,
+    });
+    if (detErr) throw detErr;
+  }
 
   await supabase.from("notifikasi").insert({
     jenis: "stok_hampir_habis",
     penerima: "muhamadirfan.mi966@gmail.com",
     saluran: "email",
-    pesan: `Rencana restok dibuat untuk ${targetItem.kode_barang} - ${targetItem.nama} sebanyak ${qty} ${targetItem.satuan_dasar} (Sisa stok: ${targetItem.stok}).`,
+    pesan: `Pesanan pembelian dibuat untuk ${targetItem.kode_barang} - ${targetItem.nama} sebanyak ${qty} ${targetItem.satuan_dasar} (Sisa stok: ${targetItem.stok}).`,
     status_kirim: "pending",
     waktu: new Date().toISOString(),
   });
   fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
-    modul: "Rencana Restok",
-    aktivitas: `Restok ${targetItem.kode_barang} (${qty})`.slice(0, 50),
+    modul: "Pesanan Pembelian",
+    aktivitas: `Pesan ${targetItem.kode_barang} (${qty})`.slice(0, 50),
     dataSesudah: {
       barang: targetItem.nama,
-      jumlah_restok: qty,
+      jumlah_pesan: qty,
     },
   });
 }
@@ -691,20 +791,20 @@ export async function ubahStatusRestokDiDatabase(
   nextStatus: string
 ): Promise<void> {
   const { error: updErr } = await supabase
-    .from("rencana_restok")
-    .update({ status: nextStatus })
-    .eq("id_restok", r.id_restok || r.id);
+    .from("pesanan_pembelian")
+    .update({ status_barang: nextStatus })
+    .eq("id_pesanan", r.id_restok || r.id);
   if (updErr) throw updErr;
 
   await logAktivitas({
-    modul: "Rencana Restok",
+    modul: "Pesanan Pembelian",
     aktivitas:
-      `Status restok ${r.barang?.kode_barang || ""} -> ${nextStatus}`.slice(
+      `Status pesanan ${r.barang?.kode_barang || ""} -> ${nextStatus}`.slice(
         0,
         50
       ),
-    dataSebelum: { status: r.status || "direncanakan" },
-    dataSesudah: { status: nextStatus },
+    dataSebelum: { status_barang: r.status || "menunggu" },
+    dataSesudah: { status_barang: nextStatus },
   });
 }
 
@@ -726,21 +826,39 @@ export async function tambahTagihanPemasokKeDatabase(
   const nominal = Number(form.jumlah_tagihan) || 0;
   if (nominal <= 0) throw new Error("Jumlah tagihan harus lebih dari 0.");
 
-  const { error } = await supabase.from("tagihan_pemasok").insert({
-    pemasok_id: pemasokId,
-    jumlah_tagihan: nominal,
-    sisa_tagihan: nominal,
+  const user = await getCurrentUser();
+  const { data: pesHeader, error } = await supabase
+    .from("pesanan_pembelian")
+    .insert({
+      pemasok_id: pemasokId,
+      pengguna_id: user?.id || null,
+      no_pesanan: `PO-${Date.now().toString().slice(-8)}`,
+      tanggal_pesan: new Date().toISOString(),
+      jenis_bayar: "tempo",
+      total: nominal,
+      sisa_tagihan: nominal,
+      status_barang: "diterima",
+      status_bayar: "belum_lunas",
+    })
+    .select("id_pesanan")
+    .single();
+  if (error || !pesHeader) throw error || new Error("Gagal menambah tagihan pemasok.");
+
+  await supabase.from("pembayaran_pemasok").insert({
+    pesanan_id: pesHeader.id_pesanan,
+    termin_ke: 1,
+    nominal,
     tanggal_jatuh_tempo: form.tanggal_jatuh_tempo,
     status: "belum_lunas",
+    keterangan: "Tagihan tempo pemasok",
   });
-  if (error) throw error;
 
   await logAktivitas({
-    modul: "Tagihan Pemasok",
+    modul: "Pesanan Pembelian",
     aktivitas: `Tambah tagihan tempo pemasok Rp ${nominal}`.slice(0, 50),
     dataSesudah: {
       pemasok_id: pemasokId,
-      jumlah_tagihan: nominal,
+      total: nominal,
       tanggal_jatuh_tempo: form.tanggal_jatuh_tempo,
     },
   });
@@ -759,24 +877,28 @@ export async function catatPembayaranPemasokKeDatabase(
   }
 
   const sisaBaru = Math.max(0, sisa - nominalBayar);
-  const statusBaru = sisaBaru === 0 ? "lunas" : "belum_lunas";
-  const tagihanId = tagihan.id_tagihan || tagihan.id;
+  const statusBaru = sisaBaru === 0 ? "lunas" : "sebagian";
+  const pesananId = tagihan.id_pesanan || tagihan.id_tagihan || tagihan.id;
+  const terminBerikutnya = (tagihan.pembayaran_pemasok?.length || 0) + 1;
 
   const { error: payErr } = await supabase.from("pembayaran_pemasok").insert({
-    tagihan_id: tagihanId,
+    pesanan_id: pesananId,
+    termin_ke: terminBerikutnya,
     nominal: nominalBayar,
+    tanggal_jatuh_tempo: tagihan.tanggal_jatuh_tempo,
+    status: "lunas",
     keterangan: keterangan || "Pembayaran tempo pemasok",
     tanggal_bayar: new Date().toISOString(),
   });
   if (payErr) throw payErr;
 
   const { error: updErr } = await supabase
-    .from("tagihan_pemasok")
+    .from("pesanan_pembelian")
     .update({
       sisa_tagihan: sisaBaru,
-      status: statusBaru,
+      status_bayar: statusBaru,
     })
-    .eq("id_tagihan", tagihanId);
+    .eq("id_pesanan", pesananId);
   if (updErr) throw updErr;
 
   await logAktivitas({
@@ -786,7 +908,7 @@ export async function catatPembayaranPemasokKeDatabase(
         0,
         50
       ),
-    dataSebelum: { sisa_tagihan: sisa, status: tagihan.status },
-    dataSesudah: { sisa_tagihan: sisaBaru, status: statusBaru },
+    dataSebelum: { sisa_tagihan: sisa, status_bayar: tagihan.status },
+    dataSesudah: { sisa_tagihan: sisaBaru, status_bayar: statusBaru },
   });
 }

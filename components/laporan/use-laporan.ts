@@ -161,8 +161,8 @@ export function useLaporan() {
       const plg = (k.pelanggan as Record<string, unknown>) || {};
       const trx = (k.transaksi as Record<string, unknown>) || {};
       return [
-        k.tanggal_pengajuan
-          ? new Date(String(k.tanggal_pengajuan)).toLocaleDateString("id-ID")
+        trx.tanggal
+          ? new Date(String(trx.tanggal)).toLocaleDateString("id-ID")
           : "-",
         String(plg.nama || "-"),
         String(trx.no_nota || "-"),

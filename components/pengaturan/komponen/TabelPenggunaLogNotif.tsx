@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import {
   Card,
   CardHeader,
@@ -78,6 +79,20 @@ export function TabelPenggunaLogNotif({
   onDownloadLogsCSV,
   onTriggerCronNotif,
 }: TabelPenggunaLogNotifProps) {
+  const [detailLog, setDetailLog] = useState<LogRow | null>(null);
+
+  useEffect(() => {
+    if (!detailLog && !showUserModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDetailLog(null);
+        setShowUserModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [detailLog, showUserModal, setShowUserModal]);
+
   return (
     <>
       {activeTab === "pengguna" && (
@@ -233,10 +248,18 @@ export function TabelPenggunaLogNotif({
                         <td className="py-2.5 px-4 text-gray-800">
                           {l.aktivitas}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-xs text-gray-500 max-w-xs truncate">
-                          {l.data_sesudah
-                            ? JSON.stringify(l.data_sesudah)
-                            : "-"}
+                        <td className="py-2.5 px-4">
+                          {l.data_sebelum || l.data_sesudah ? (
+                            <button
+                              type="button"
+                              onClick={() => setDetailLog(l)}
+                              className="min-h-9 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#EFF6FF] text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
+                            >
+                              Lihat Sebelum & Sesudah
+                            </button>
+                          ) : (
+                            <span className="text-gray-600">-</span>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -318,8 +341,10 @@ export function TabelPenggunaLogNotif({
                 Tambah Akun Pengguna Baru
               </h3>
               <button
+                type="button"
+                aria-label="Tutup dialog"
                 onClick={() => setShowUserModal(false)}
-                className="text-gray-400 hover:text-gray-600"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-800 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -385,6 +410,71 @@ export function TabelPenggunaLogNotif({
                 <Button type="submit">Buat Akun</Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {detailLog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-detail-log-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="bg-white rounded-xl max-w-2xl w-full p-6 shadow-xl flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3
+                  id="modal-detail-log-title"
+                  className="font-bold text-gray-900"
+                >
+                  Detail Aktivitas ({detailLog.modul})
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {detailLog.aktivitas} -{" "}
+                  {new Date(detailLog.waktu).toLocaleString("id-ID")}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup dialog"
+                onClick={() => setDetailLog(null)}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="flex flex-col gap-1.5">
+                <span className="font-semibold text-gray-600">
+                  Data Sebelum
+                </span>
+                <pre className="rounded-lg bg-gray-50 border border-gray-200 p-3 font-mono text-gray-700 overflow-x-auto max-h-60">
+                  {detailLog.data_sebelum
+                    ? JSON.stringify(detailLog.data_sebelum, null, 2)
+                    : "Tidak ada data sebelum"}
+                </pre>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-semibold text-gray-600">
+                  Data Sesudah
+                </span>
+                <pre className="rounded-lg bg-blue-50/50 border border-blue-100 p-3 font-mono text-gray-800 overflow-x-auto max-h-60">
+                  {detailLog.data_sesudah
+                    ? JSON.stringify(detailLog.data_sesudah, null, 2)
+                    : "Tidak ada data sesudah"}
+                </pre>
+              </div>
+            </div>
+            <div className="flex justify-end pt-2 border-t">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setDetailLog(null)}
+              >
+                Tutup
+              </Button>
+            </div>
           </div>
         </div>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Card,
   CardHeader,
@@ -24,6 +25,7 @@ interface PanelRestokBarangProps {
   setRestokForm: React.Dispatch<React.SetStateAction<FormRestokState>>;
   setShowRestokModal: (val: boolean) => void;
   handleUbahStatusRestok: (r: RestokJoined, nextStatus: string) => void;
+  readOnly?: boolean;
 }
 
 export function PanelRestokBarang({
@@ -33,6 +35,7 @@ export function PanelRestokBarang({
   setRestokForm,
   setShowRestokModal,
   handleUbahStatusRestok,
+  readOnly = false,
 }: PanelRestokBarangProps) {
   const [lowPage, setLowPage] = useState(1);
   const [lowPageSize, setLowPageSize] = useState(10);
@@ -82,7 +85,9 @@ export function PanelRestokBarang({
                         Sisa Stok
                       </th>
                       <th className="py-2.5 px-4 text-right">Min</th>
-                      <th className="py-2.5 px-4 text-center">Tindakan</th>
+                      {!readOnly && (
+                        <th className="py-2.5 px-4 text-center">Tindakan</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 text-xs">
@@ -100,27 +105,29 @@ export function PanelRestokBarang({
                         <td className="py-2.5 px-4 text-right text-gray-500">
                           {item.stok_minimum}
                         </td>
-                        <td className="py-2.5 px-4 text-center">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="whitespace-nowrap"
-                            onClick={() => {
-                              setRestokForm({
-                                barang_id: item.id,
-                                restok: String(
-                                  Math.max(
-                                    20,
-                                    item.stok_minimum * 3 - item.stok
-                                  )
-                                ),
-                              });
-                              setShowRestokModal(true);
-                            }}
-                          >
-                            Rencanakan Restok
-                          </Button>
-                        </td>
+                        {!readOnly && (
+                          <td className="py-2.5 px-4 text-center">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="whitespace-nowrap"
+                              onClick={() => {
+                                setRestokForm({
+                                  barang_id: item.id,
+                                  restok: String(
+                                    Math.max(
+                                      20,
+                                      item.stok_minimum * 3 - item.stok
+                                    )
+                                  ),
+                                });
+                                setShowRestokModal(true);
+                              }}
+                            >
+                              Buat Pesanan PO
+                            </Button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -143,26 +150,28 @@ export function PanelRestokBarang({
       <Card>
         <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
           <CardTitle>
-            Daftar Rencana Restok Internal ({restokList.length})
+            Daftar Pesanan Pembelian ({restokList.length})
           </CardTitle>
-          <Button
-            size="sm"
-            onClick={() => {
-              setRestokForm({
-                barang_id: lowStockItems[0]?.id || items[0]?.id || "",
-                restok: "25",
-              });
-              setShowRestokModal(true);
-            }}
-          >
-            <Plus className="w-4 h-4" />
-            <span>Buat Rencana</span>
-          </Button>
+          {!readOnly && (
+            <Button
+              size="sm"
+              onClick={() => {
+                setRestokForm({
+                  barang_id: lowStockItems[0]?.id || items[0]?.id || "",
+                  restok: "25",
+                });
+                setShowRestokModal(true);
+              }}
+            >
+              <Plus className="w-4 h-4" />
+              <span>Buat Pesanan PO</span>
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="p-0">
           {restokList.length === 0 ? (
             <div className="p-6 text-center text-sm text-gray-500">
-              Belum ada catatan rencana restok.
+              Belum ada pesanan pembelian ke pemasok.
             </div>
           ) : (
             <>
@@ -173,9 +182,9 @@ export function PanelRestokBarang({
                       <th className="py-2.5 px-4">Tanggal</th>
                       <th className="py-2.5 px-4">Barang</th>
                       <th className="py-2.5 px-4 text-right whitespace-nowrap">
-                        Jumlah Restok
+                        Jumlah Pesan
                       </th>
-                      <th className="py-2.5 px-4">Status Restok</th>
+                      <th className="py-2.5 px-4">Status Barang</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 text-xs">
@@ -194,19 +203,26 @@ export function PanelRestokBarang({
                           +{r.jumlah_restok} {r.barang?.satuan_dasar}
                         </td>
                         <td className="py-2.5 px-4">
-                          <CustomSelect
-                            value={r.status || "direncanakan"}
-                            onChange={(e) =>
-                              handleUbahStatusRestok(r, e.target.value)
-                            }
-                            aria-label={`Status restok ${r.barang?.nama || ""}`}
-                            className="w-36 sm:w-40"
-                          >
-                            <option value="direncanakan">Direncanakan</option>
-                            <option value="dipesan">Dipesan</option>
-                            <option value="selesai">Selesai</option>
-                            <option value="batal">Batal</option>
-                          </CustomSelect>
+                          {readOnly ? (
+                            <StatusBadge status={r.status || "menunggu"} />
+                          ) : (
+                            <CustomSelect
+                              value={r.status || "menunggu"}
+                              onChange={(e) =>
+                                handleUbahStatusRestok(r, e.target.value)
+                              }
+                              aria-label={`Status pesanan ${r.barang?.nama || ""}`}
+                              className="w-40 sm:w-44"
+                            >
+                              <option value="menunggu">Menunggu Barang</option>
+                              <option value="sebagian_diterima">
+                                Sebagian Diterima
+                              </option>
+                              <option value="diterima">Diterima Selesai</option>
+                              <option value="retur">Menunggu Pengganti</option>
+                              <option value="batal">Batal</option>
+                            </CustomSelect>
+                          )}
                         </td>
                       </tr>
                     ))}

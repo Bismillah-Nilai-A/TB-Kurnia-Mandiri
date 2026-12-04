@@ -196,7 +196,10 @@ export function SidebarUtama({
                                 }`}
                                 aria-hidden="true"
                               />
-                              <span className="truncate">{item.label}</span>
+                              <span className="truncate">
+                                {(user?.role && item.labelByRole?.[user.role]) ||
+                                  item.label}
+                              </span>
                             </Link>
                           </li>
                         );
@@ -237,7 +240,10 @@ export function SidebarUtama({
                                 }`}
                                 aria-hidden="true"
                               />
-                              <span className="truncate">{item.label}</span>
+                              <span className="truncate">
+                                {(user?.role && item.labelByRole?.[user.role]) ||
+                                  item.label}
+                              </span>
                             </span>
                             <ChevronDown
                               className={`h-4 w-4 shrink-0 transition-transform duration-300 ease-in-out ${
@@ -292,7 +298,9 @@ export function SidebarUtama({
                                         }`}
                                       />
                                       <span className="truncate">
-                                        {sub.label}
+                                        {(user?.role &&
+                                          sub.labelByRole?.[user.role]) ||
+                                          sub.label}
                                       </span>
                                     </Link>
                                   );

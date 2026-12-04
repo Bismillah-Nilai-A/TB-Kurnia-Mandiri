@@ -114,7 +114,7 @@ export async function fetchAllPengirimanData(): Promise<{
         `
         *,
         transaksi:transaksi_id(no_nota, pelanggan:pelanggan_id(nama, alamat)),
-        pengirim:pengirim_id(nama, username)
+        pengirim:pengguna_id(nama, username)
       `
       )
       .order("tanggal_penugasan", { ascending: false }),
@@ -155,10 +155,11 @@ export async function fetchAllPengirimanData(): Promise<{
       id_pengiriman: idKrm,
       id: idKrm,
       transaksi_id: raw.transaksi_id ? String(raw.transaksi_id) : null,
-      pengirim_id: raw.pengirim_id ? String(raw.pengirim_id) : null,
+      pengguna_id: raw.pengguna_id ? String(raw.pengguna_id) : null,
       alamat_tujuan: String(raw.alamat_tujuan || ""),
       status: (raw.status as StatusPengiriman) || "belum_dikirim",
       foto_bukti_url: raw.foto_bukti_url ? String(raw.foto_bukti_url) : null,
+      foto_barang_url: raw.foto_barang_url ? String(raw.foto_barang_url) : null,
       alasan_penukaran: raw.alasan_penukaran
         ? String(raw.alasan_penukaran)
         : null,
@@ -227,7 +228,7 @@ export async function createDeliveryDB(
 ): Promise<void> {
   const payload = {
     transaksi_id: newForm.transaksi_id || null,
-    pengirim_id: newForm.pengirim_id || defaultPengirimId || null,
+    pengguna_id: newForm.pengirim_id || defaultPengirimId || null,
     alamat_tujuan: newForm.alamat_tujuan.trim(),
     status: "belum_dikirim" as StatusPengiriman,
     tanggal_penugasan: new Date().toISOString(),

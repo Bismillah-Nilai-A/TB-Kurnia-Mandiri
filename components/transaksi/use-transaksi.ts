@@ -8,6 +8,7 @@ import {
   type TransaksiRow,
   type CartItem,
   type SnapModalState,
+  type PenukaranRow,
   STATUS_MAP,
   FALLBACK_PRODUCTS,
   FALLBACK_CUSTOMERS,
@@ -18,10 +19,13 @@ import {
   muatDataPos,
   buatTransaksiMidtrans,
   simpanTransaksiKeDatabase,
+  prosesPenukaranKeDatabase,
+  tolakPenukaranDiDatabase,
 } from "./layanan-transaksi";
+import { downloadExcelCSV } from "../laporan/layanan-laporan";
 
 export function useTransaksi() {
-  const [mode, setMode] = useState<"pos" | "riwayat">("pos");
+  const [mode, setMode] = useState<"pos" | "penukaran" | "riwayat">("pos");
   const [searchTrx, setSearchTrx] = useState("");
   const [activeTab, setActiveTab] = useState("Semua");
 
@@ -31,6 +35,7 @@ export function useTransaksi() {
   const [barangList, setBarangList] = useState<BarangRow[]>(FALLBACK_PRODUCTS);
   const [pelangganList, setPelangganList] =
     useState<PelangganRow[]>(FALLBACK_CUSTOMERS);
+  const [penukaranList, setPenukaranList] = useState<PenukaranRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,6 +65,7 @@ export function useTransaksi() {
       setTransactions(data.transactions);
       setBarangList(data.barangList);
       setPelangganList(data.pelangganList);
+      setPenukaranList(data.penukaranList);
 
       if (!selectedPelangganId && data.pelangganList.length > 0) {
         const umum =
@@ -299,6 +305,87 @@ export function useTransaksi() {
     return matchTab && matchSearch;
   });
 
+  const handleProsesPenukaran = async (args: {
+    existingPenukaranId?: string;
+    transaksiId: string;
+    barangPenggantiId: string;
+    jumlahKembali: number;
+    kondisiBarang: "layak_jual" | "rusak";
+    jumlahPengganti: number;
+    alasanPenukaran: string;
+  }) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const trx = transactions.find((t) => t.id === args.transaksiId);
+      const brgGanti = barangList.find((b) => b.id === args.barangPenggantiId);
+      if (!trx || !brgGanti) {
+        throw new Error("Pilih nota asal dan barang pengganti terlebih dahulu.");
+      }
+      await prosesPenukaranKeDatabase({
+        existingPenukaranId: args.existingPenukaranId,
+        transaksi: trx,
+        barangPengganti: brgGanti,
+        jumlahKembali: args.jumlahKembali,
+        kondisiBarang: args.kondisiBarang,
+        jumlahPengganti: args.jumlahPengganti,
+        alasanPenukaran: args.alasanPenukaran,
+        barangList,
+      });
+      await fetchData();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal memproses penukaran barang"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTolakPenukaran = async (
+    penukaran: PenukaranRow,
+    alasanPenolakan: string
+  ) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await tolakPenukaranDiDatabase(penukaran, alasanPenolakan);
+      await fetchData();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal menolak penukaran barang"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleExportRekapCSV = () => {
+    const headers = [
+      "No Nota",
+      "Tanggal",
+      "Pelanggan",
+      "Metode Bayar",
+      "Total (Rp)",
+      "Dibayar (Rp)",
+      "Sisa Tagihan (Rp)",
+      "Status Bayar",
+    ];
+    const rows = filteredTransactions.map((t) => [
+      t.no_nota,
+      new Date(t.tanggal).toLocaleString("id-ID"),
+      t.pelanggan?.nama || "Pelanggan Umum",
+      t.jenis_pembayaran.toUpperCase(),
+      Number(t.total),
+      Number(t.jumlah_dibayar),
+      Number(t.sisa_tagihan),
+      t.status_bayar.toUpperCase(),
+    ]);
+    downloadExcelCSV("Rekap_Transaksi_Penjualan", headers, rows);
+  };
+
   return {
     mode,
     setMode,
@@ -309,6 +396,7 @@ export function useTransaksi() {
     transactions,
     barangList,
     pelangganList,
+    penukaranList,
     loading,
     error,
     setError,
@@ -345,5 +433,8 @@ export function useTransaksi() {
     filteredTransactions,
     handleCheckoutPOS,
     finalizeTransactionToDB,
+    handleProsesPenukaran,
+    handleTolakPenukaran,
+    handleExportRekapCSV,
   };
 }

@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- SCHEMA & SEED DATA SUPABASE: CV KURNIA MANDIRI (TOKO BANGUNAN & POS)
--- Sinkron 100% dengan Revisi_CV_Kurnia_mandiri.drawio (Class Diagram, Use Case & Activity Diagram To-Be)
+-- Sinkron 100% dengan CV Kurnia Mandiri.drawio (Class Diagram, Use Case & Activity Diagram)
 -- ==============================================================================
 -- Jalankan skrip ini langsung di Supabase Dashboard -> SQL Editor
 -- Script ini bersifat idempoten (bisa dijalankan ulang dengan aman)
@@ -14,6 +14,8 @@ DROP TABLE IF EXISTS pembayaran_pemasok CASCADE;
 DROP TABLE IF EXISTS tagihan_pemasok CASCADE;
 DROP TABLE IF EXISTS detail_mutasi_barang CASCADE;
 DROP TABLE IF EXISTS mutasi_barang CASCADE;
+DROP TABLE IF EXISTS detail_pesanan CASCADE;
+DROP TABLE IF EXISTS pesanan_pembelian CASCADE;
 DROP TABLE IF EXISTS pemasok CASCADE;
 DROP TABLE IF EXISTS rencana_restok CASCADE;
 DROP TABLE IF EXISTS kasbon CASCADE;
@@ -39,7 +41,7 @@ CREATE TABLE pengguna (
     id_pengguna UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     nama VARCHAR(50) NOT NULL,
     username VARCHAR(20) UNIQUE NOT NULL,
-    password TEXT NOT NULL,
+    password VARCHAR(100) NOT NULL,
     role VARCHAR(10) NOT NULL DEFAULT 'kasir' CHECK (role IN ('admin', 'kasir', 'pengirim')),
     status VARCHAR(10) NOT NULL DEFAULT 'aktif' CHECK (status IN ('aktif', 'nonaktif')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -50,7 +52,7 @@ CREATE TABLE log_aktivitas (
     id_log UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     pengguna_id UUID REFERENCES pengguna(id_pengguna) ON DELETE SET NULL,
     modul VARCHAR(30) NOT NULL,
-    aktivitas VARCHAR(50) NOT NULL,
+    aktivitas VARCHAR(100) NOT NULL,
     data_sebelum JSONB,
     data_sesudah JSONB,
     waktu TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -59,6 +61,7 @@ CREATE TABLE log_aktivitas (
 -- 3.3 Tabel Notifikasi (Class: Notifikasi)
 CREATE TABLE notifikasi (
     id_notifikasi UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    pengguna_id UUID REFERENCES pengguna(id_pengguna) ON DELETE SET NULL,
     jenis VARCHAR(30) NOT NULL,
     penerima VARCHAR(100) NOT NULL,
     saluran VARCHAR(10) NOT NULL DEFAULT 'email' CHECK (saluran IN ('email', 'whatsapp')),
@@ -73,27 +76,27 @@ CREATE TABLE pelanggan (
     nama VARCHAR(50) NOT NULL,
     jenis VARCHAR(10) NOT NULL DEFAULT 'perorangan' CHECK (jenis IN ('proyek', 'perorangan')),
     kontak VARCHAR(20),
-    alamat TEXT,
-    batas_kasbon NUMERIC(15,2) NOT NULL DEFAULT 0,
+    alamat VARCHAR(255),
+    batas_kasbon NUMERIC(12,2) NOT NULL DEFAULT 0,
     status_kasbon VARCHAR(10) NOT NULL DEFAULT 'aktif' CHECK (status_kasbon IN ('aktif', 'nonaktif', 'ditolak', 'menunggu')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3.5 Tabel Barang (Class: Barang - Bebas Field Double)
+-- 3.5 Tabel Barang (Class: Barang)
 CREATE TABLE barang (
     id_barang UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     kode_barang VARCHAR(20) UNIQUE NOT NULL,
-    nama VARCHAR(50) NOT NULL,
+    nama VARCHAR(100) NOT NULL,
     kategori VARCHAR(30) NOT NULL,
     barcode VARCHAR(30) UNIQUE,
     barcode_fisik BOOLEAN NOT NULL DEFAULT true,
-    satuan_dasar VARCHAR(15) NOT NULL DEFAULT 'Pcs',
-    stok NUMERIC(15,2) NOT NULL DEFAULT 0,
-    stok_minimum NUMERIC(15,2) NOT NULL DEFAULT 5,
-    satuan_pembelian VARCHAR(15) NOT NULL DEFAULT 'Pcs',
-    isi_per_satuan_beli NUMERIC(15,2) NOT NULL DEFAULT 1,
-    harga_beli NUMERIC(15,2) NOT NULL DEFAULT 0,
-    harga_modal NUMERIC(15,2) NOT NULL DEFAULT 0,
+    satuan_dasar VARCHAR(20) NOT NULL DEFAULT 'Pcs',
+    stok NUMERIC(10,2) NOT NULL DEFAULT 0,
+    stok_minimum NUMERIC(10,2) NOT NULL DEFAULT 5,
+    satuan_pembelian VARCHAR(20) NOT NULL DEFAULT 'Pcs',
+    isi_per_satuan_beli NUMERIC(10,2) NOT NULL DEFAULT 1,
+    harga_beli NUMERIC(12,2) NOT NULL DEFAULT 0,
+    harga_modal NUMERIC(12,2) NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -102,75 +105,87 @@ CREATE TABLE satuan_barang (
     id_satuan_barang UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     barang_id UUID NOT NULL REFERENCES barang(id_barang) ON DELETE CASCADE,
     nama_satuan VARCHAR(20) NOT NULL,
-    jumlah_konversi NUMERIC(15,2) NOT NULL DEFAULT 1,
-    harga_modal NUMERIC(15,2) NOT NULL DEFAULT 0,
+    jumlah_konversi NUMERIC(10,2) NOT NULL DEFAULT 1,
+    harga_modal NUMERIC(12,2) NOT NULL DEFAULT 0,
     margin_persen NUMERIC(5,2) NOT NULL DEFAULT 30.00,
-    harga_jual_awal NUMERIC(15,2) NOT NULL DEFAULT 0
+    harga_jual_awal NUMERIC(12,2) NOT NULL DEFAULT 0
 );
 
--- 3.7 Tabel RencanaRestok (Class: RencanaRestok - Bebas Field Double)
-CREATE TABLE rencana_restok (
-    id_restok UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    barang_id UUID NOT NULL REFERENCES barang(id_barang) ON DELETE CASCADE,
-    jumlah_restok NUMERIC(15,2) NOT NULL DEFAULT 0,
-    status VARCHAR(10) NOT NULL DEFAULT 'direncanakan' CHECK (status IN ('direncanakan', 'dipesan', 'selesai', 'batal')),
-    tanggal TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- 3.8 Tabel Pemasok (Class: Pemasok)
+-- 3.7 Tabel Pemasok (Class: Pemasok)
 CREATE TABLE pemasok (
     id_pemasok UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    nama VARCHAR(50) NOT NULL,
+    nama VARCHAR(100) NOT NULL,
     kontak VARCHAR(20),
-    alamat TEXT,
+    alamat VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3.9 Tabel MutasiBarang (Class: MutasiBarang)
+-- 3.8 Tabel PesananPembelian (Class: PesananPembelian)
+CREATE TABLE pesanan_pembelian (
+    id_pesanan UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    pemasok_id UUID NOT NULL REFERENCES pemasok(id_pemasok) ON DELETE CASCADE,
+    pengguna_id UUID REFERENCES pengguna(id_pengguna) ON DELETE SET NULL,
+    no_pesanan VARCHAR(20) UNIQUE NOT NULL,
+    nama_sales VARCHAR(50),
+    tanggal_pesan TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    jenis_bayar VARCHAR(10) NOT NULL DEFAULT 'tunai' CHECK (jenis_bayar IN ('tunai', 'tempo')),
+    total NUMERIC(12,2) NOT NULL DEFAULT 0,
+    sisa_tagihan NUMERIC(12,2) NOT NULL DEFAULT 0,
+    status_barang VARCHAR(20) NOT NULL DEFAULT 'menunggu' CHECK (status_barang IN ('menunggu', 'sebagian_diterima', 'diterima', 'retur', 'batal')),
+    status_bayar VARCHAR(15) NOT NULL DEFAULT 'belum_lunas' CHECK (status_bayar IN ('belum_lunas', 'sebagian', 'lunas'))
+);
+
+-- 3.9 Tabel DetailPesanan (Class: DetailPesanan)
+CREATE TABLE detail_pesanan (
+    id_detail_pesanan UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    pesanan_id UUID NOT NULL REFERENCES pesanan_pembelian(id_pesanan) ON DELETE CASCADE,
+    satuan_barang_id UUID NOT NULL REFERENCES satuan_barang(id_satuan_barang) ON DELETE CASCADE,
+    jumlah_pesan NUMERIC(10,2) NOT NULL DEFAULT 1,
+    harga_beli NUMERIC(12,2) NOT NULL DEFAULT 0,
+    jumlah_diterima NUMERIC(10,2) NOT NULL DEFAULT 0,
+    subtotal NUMERIC(12,2) NOT NULL DEFAULT 0,
+    jumlah_retur NUMERIC(10,2) NOT NULL DEFAULT 0,
+    alasan_retur TEXT,
+    foto_retur TEXT,
+    status_retur VARCHAR(15)
+);
+
+-- 3.10 Tabel PembayaranPemasok (Class: PembayaranPemasok)
+CREATE TABLE pembayaran_pemasok (
+    id_pembayaran_pemasok UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    pesanan_id UUID NOT NULL REFERENCES pesanan_pembelian(id_pesanan) ON DELETE CASCADE,
+    termin_ke INTEGER NOT NULL DEFAULT 1,
+    nominal NUMERIC(12,2) NOT NULL DEFAULT 0,
+    tanggal_jatuh_tempo DATE NOT NULL,
+    tanggal_bayar TIMESTAMPTZ,
+    status VARCHAR(12) NOT NULL DEFAULT 'belum_lunas' CHECK (status IN ('belum_lunas', 'lunas')),
+    keterangan TEXT
+);
+
+-- 3.11 Tabel MutasiBarang (Class: MutasiBarang)
 CREATE TABLE mutasi_barang (
     id_mutasi UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     pengguna_id UUID REFERENCES pengguna(id_pengguna) ON DELETE SET NULL,
-    pemasok_id UUID REFERENCES pemasok(id_pemasok) ON DELETE SET NULL,
-    jenis VARCHAR(10) NOT NULL CHECK (jenis IN ('masuk', 'keluar')),
+    pesanan_id UUID REFERENCES pesanan_pembelian(id_pesanan) ON DELETE SET NULL,
+    jenis VARCHAR(10) NOT NULL CHECK (jenis IN ('masuk', 'keluar', 'penyesuaian', 'retur')),
     no_surat_jalan VARCHAR(30),
-    jenis_bayar VARCHAR(10) CHECK (jenis_bayar IS NULL OR jenis_bayar IN ('tunai', 'tempo')),
+    foto_surat_jalan TEXT,
+    nama_pengantar VARCHAR(50),
     tujuan VARCHAR(50),
     alasan TEXT,
     tanggal TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3.10 Tabel DetailMutasiBarang (Class: DetailMutasiBarang)
+-- 3.12 Tabel DetailMutasiBarang (Class: DetailMutasiBarang)
 CREATE TABLE detail_mutasi_barang (
     id_detail_mutasi UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     mutasi_id UUID NOT NULL REFERENCES mutasi_barang(id_mutasi) ON DELETE CASCADE,
     barang_id UUID NOT NULL REFERENCES barang(id_barang) ON DELETE CASCADE,
-    satuan_pembelian VARCHAR(15) NOT NULL DEFAULT 'Pcs',
-    jumlah NUMERIC(15,2) NOT NULL CHECK (jumlah > 0),
-    harga_beli NUMERIC(15,2) NOT NULL DEFAULT 0,
-    subtotal NUMERIC(15,2) NOT NULL DEFAULT 0,
-    stok_sebelum NUMERIC(15,2) NOT NULL DEFAULT 0,
-    stok_sesudah NUMERIC(15,2) NOT NULL DEFAULT 0
-);
-
--- 3.11 Tabel TagihanPemasok (Class: TagihanPemasok)
-CREATE TABLE tagihan_pemasok (
-    id_tagihan UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    pemasok_id UUID NOT NULL REFERENCES pemasok(id_pemasok) ON DELETE CASCADE,
-    mutasi_id UUID REFERENCES mutasi_barang(id_mutasi) ON DELETE SET NULL,
-    jumlah_tagihan NUMERIC(15,2) NOT NULL DEFAULT 0,
-    sisa_tagihan NUMERIC(15,2) NOT NULL DEFAULT 0,
-    tanggal_jatuh_tempo DATE NOT NULL,
-    status VARCHAR(12) NOT NULL DEFAULT 'belum_lunas' CHECK (status IN ('belum_lunas', 'sebagian', 'lunas')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- 3.12 Tabel PembayaranPemasok (Class: PembayaranPemasok)
-CREATE TABLE pembayaran_pemasok (
-    id_pembayaran_pemasok UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tagihan_id UUID NOT NULL REFERENCES tagihan_pemasok(id_tagihan) ON DELETE CASCADE,
-    nominal NUMERIC(15,2) NOT NULL DEFAULT 0,
-    tanggal_bayar TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    keterangan TEXT
+    satuan VARCHAR(20) NOT NULL DEFAULT 'Pcs',
+    jumlah NUMERIC(10,2) NOT NULL CHECK (jumlah > 0),
+    jumlah_rusak NUMERIC(10,2) NOT NULL DEFAULT 0,
+    stok_sebelum NUMERIC(10,2) NOT NULL DEFAULT 0,
+    stok_sesudah NUMERIC(10,2) NOT NULL DEFAULT 0
 );
 
 -- 3.13 Tabel Transaksi (Class: Transaksi)
@@ -180,10 +195,10 @@ CREATE TABLE transaksi (
     pengguna_id UUID REFERENCES pengguna(id_pengguna) ON DELETE SET NULL,
     pelanggan_id UUID REFERENCES pelanggan(id_pelanggan) ON DELETE SET NULL,
     jenis_pembayaran VARCHAR(10) NOT NULL CHECK (jenis_pembayaran IN ('tunai', 'kasbon', 'qris', 'va')),
-    total NUMERIC(15,2) NOT NULL DEFAULT 0,
-    jumlah_dibayar NUMERIC(15,2) NOT NULL DEFAULT 0,
-    sisa_tagihan NUMERIC(15,2) NOT NULL DEFAULT 0,
-    status_bayar VARCHAR(10) NOT NULL DEFAULT 'menunggu' CHECK (status_bayar IN ('lunas', 'menunggu', 'sebagian', 'dibatalkan')),
+    total NUMERIC(12,2) NOT NULL DEFAULT 0,
+    jumlah_dibayar NUMERIC(12,2) NOT NULL DEFAULT 0,
+    sisa_tagihan NUMERIC(12,2) NOT NULL DEFAULT 0,
+    status_bayar VARCHAR(15) NOT NULL DEFAULT 'menunggu' CHECK (status_bayar IN ('lunas', 'menunggu', 'sebagian', 'dibatalkan')),
     perlu_dikirim BOOLEAN NOT NULL DEFAULT false,
     tanggal TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -193,11 +208,11 @@ CREATE TABLE detail_transaksi (
     id_detail_transaksi UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     transaksi_id UUID NOT NULL REFERENCES transaksi(id_transaksi) ON DELETE CASCADE,
     satuan_barang_id UUID NOT NULL REFERENCES satuan_barang(id_satuan_barang) ON DELETE CASCADE,
-    jumlah NUMERIC(15,2) NOT NULL CHECK (jumlah > 0),
-    harga_awal NUMERIC(15,2) NOT NULL DEFAULT 0,
-    harga_nego NUMERIC(15,2),
-    harga_satuan NUMERIC(15,2) NOT NULL DEFAULT 0,
-    subtotal NUMERIC(15,2) NOT NULL DEFAULT 0
+    jumlah NUMERIC(10,2) NOT NULL CHECK (jumlah > 0),
+    harga_awal NUMERIC(12,2) NOT NULL DEFAULT 0,
+    harga_nego NUMERIC(12,2),
+    harga_satuan NUMERIC(12,2) NOT NULL DEFAULT 0,
+    subtotal NUMERIC(12,2) NOT NULL DEFAULT 0
 );
 
 -- 3.15 Tabel Pembayaran (Class: Pembayaran)
@@ -205,7 +220,7 @@ CREATE TABLE pembayaran (
     id_pembayaran UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     transaksi_id UUID NOT NULL REFERENCES transaksi(id_transaksi) ON DELETE CASCADE,
     metode VARCHAR(10) NOT NULL CHECK (metode IN ('tunai', 'qris', 'va', 'transfer')),
-    nominal NUMERIC(15,2) NOT NULL DEFAULT 0,
+    nominal NUMERIC(12,2) NOT NULL DEFAULT 0,
     bukti_transfer_url TEXT,
     referensi_gateway VARCHAR(50),
     status VARCHAR(10) NOT NULL DEFAULT 'berhasil' CHECK (status IN ('berhasil', 'menunggu', 'gagal')),
@@ -217,21 +232,20 @@ CREATE TABLE kasbon (
     id_kasbon UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     pelanggan_id UUID NOT NULL REFERENCES pelanggan(id_pelanggan) ON DELETE CASCADE,
     transaksi_id UUID REFERENCES transaksi(id_transaksi) ON DELETE SET NULL,
-    jumlah_kasbon NUMERIC(15,2) NOT NULL DEFAULT 0,
+    jumlah_kasbon NUMERIC(12,2) NOT NULL DEFAULT 0,
     status VARCHAR(10) NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu', 'disetujui', 'ditolak', 'lunas')),
-    alasan_penolakan TEXT,
-    tanggal_pengajuan TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    tanggal_keputusan TIMESTAMPTZ
+    alasan_penolakan TEXT
 );
 
 -- 3.17 Tabel Pengiriman (Class: Pengiriman)
 CREATE TABLE pengiriman (
     id_pengiriman UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     transaksi_id UUID REFERENCES transaksi(id_transaksi) ON DELETE SET NULL,
-    pengirim_id UUID REFERENCES pengguna(id_pengguna) ON DELETE SET NULL,
-    alamat_tujuan TEXT NOT NULL,
+    pengguna_id UUID REFERENCES pengguna(id_pengguna) ON DELETE SET NULL,
+    alamat_tujuan VARCHAR(255) NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'belum_dikirim' CHECK (status IN ('belum_dikirim', 'sedang_dikirim', 'pengajuan_penukaran', 'diterima', 'terkirim', 'gagal')),
     foto_bukti_url TEXT,
+    foto_barang_url TEXT,
     alasan_penukaran TEXT,
     tanggal_penugasan TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     tanggal_terima TIMESTAMPTZ
@@ -253,7 +267,7 @@ CREATE TABLE penukaran (
     status VARCHAR(15) NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu', 'disetujui', 'ditolak', 'selesai')),
     alasan_penukaran TEXT,
     alasan_penolakan TEXT,
-    selisih_harga NUMERIC(15,2) NOT NULL DEFAULT 0,
+    selisih_harga NUMERIC(12,2) NOT NULL DEFAULT 0,
     tanggal_pengajuan TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     tanggal_selesai TIMESTAMPTZ
 );
@@ -264,25 +278,27 @@ CREATE TABLE detail_penukaran (
     penukaran_id UUID NOT NULL REFERENCES penukaran(id_penukaran) ON DELETE CASCADE,
     satuan_asal_id UUID NOT NULL REFERENCES satuan_barang(id_satuan_barang) ON DELETE CASCADE,
     satuan_pengganti_id UUID NOT NULL REFERENCES satuan_barang(id_satuan_barang) ON DELETE CASCADE,
-    jumlah_kembali NUMERIC(15,2) NOT NULL DEFAULT 1,
+    jumlah_kembali NUMERIC(10,2) NOT NULL DEFAULT 1,
     kondisi_barang VARCHAR(10) NOT NULL DEFAULT 'layak_jual' CHECK (kondisi_barang IN ('layak_jual', 'rusak')),
-    jumlah_pengganti NUMERIC(15,2) NOT NULL DEFAULT 1,
-    harga_pengganti NUMERIC(15,2) NOT NULL DEFAULT 0
+    jumlah_pengganti NUMERIC(10,2) NOT NULL DEFAULT 1,
+    harga_pengganti NUMERIC(12,2) NOT NULL DEFAULT 0
 );
 
 -- ==============================================================================
 -- 3B. COVERING INDEXES UNTUK SELURUH FOREIGN KEY (Bebas Lint 0001_unindexed_foreign_keys)
 -- ==============================================================================
 CREATE INDEX IF NOT EXISTS idx_log_aktivitas_pengguna_id ON log_aktivitas (pengguna_id);
+CREATE INDEX IF NOT EXISTS idx_notifikasi_pengguna_id ON notifikasi (pengguna_id);
 CREATE INDEX IF NOT EXISTS idx_satuan_barang_barang_id ON satuan_barang (barang_id);
-CREATE INDEX IF NOT EXISTS idx_rencana_restok_barang_id ON rencana_restok (barang_id);
+CREATE INDEX IF NOT EXISTS idx_pesanan_pembelian_pemasok_id ON pesanan_pembelian (pemasok_id);
+CREATE INDEX IF NOT EXISTS idx_pesanan_pembelian_pengguna_id ON pesanan_pembelian (pengguna_id);
+CREATE INDEX IF NOT EXISTS idx_detail_pesanan_pesanan_id ON detail_pesanan (pesanan_id);
+CREATE INDEX IF NOT EXISTS idx_detail_pesanan_satuan_barang_id ON detail_pesanan (satuan_barang_id);
+CREATE INDEX IF NOT EXISTS idx_pembayaran_pemasok_pesanan_id ON pembayaran_pemasok (pesanan_id);
 CREATE INDEX IF NOT EXISTS idx_mutasi_barang_pengguna_id ON mutasi_barang (pengguna_id);
-CREATE INDEX IF NOT EXISTS idx_mutasi_barang_pemasok_id ON mutasi_barang (pemasok_id);
+CREATE INDEX IF NOT EXISTS idx_mutasi_barang_pesanan_id ON mutasi_barang (pesanan_id);
 CREATE INDEX IF NOT EXISTS idx_detail_mutasi_barang_mutasi_id ON detail_mutasi_barang (mutasi_id);
 CREATE INDEX IF NOT EXISTS idx_detail_mutasi_barang_barang_id ON detail_mutasi_barang (barang_id);
-CREATE INDEX IF NOT EXISTS idx_tagihan_pemasok_pemasok_id ON tagihan_pemasok (pemasok_id);
-CREATE INDEX IF NOT EXISTS idx_tagihan_pemasok_mutasi_id ON tagihan_pemasok (mutasi_id);
-CREATE INDEX IF NOT EXISTS idx_pembayaran_pemasok_tagihan_id ON pembayaran_pemasok (tagihan_id);
 CREATE INDEX IF NOT EXISTS idx_transaksi_pengguna_id ON transaksi (pengguna_id);
 CREATE INDEX IF NOT EXISTS idx_transaksi_pelanggan_id ON transaksi (pelanggan_id);
 CREATE INDEX IF NOT EXISTS idx_detail_transaksi_transaksi_id ON detail_transaksi (transaksi_id);
@@ -291,7 +307,7 @@ CREATE INDEX IF NOT EXISTS idx_pembayaran_transaksi_id ON pembayaran (transaksi_
 CREATE INDEX IF NOT EXISTS idx_kasbon_pelanggan_id ON kasbon (pelanggan_id);
 CREATE INDEX IF NOT EXISTS idx_kasbon_transaksi_id ON kasbon (transaksi_id);
 CREATE INDEX IF NOT EXISTS idx_pengiriman_transaksi_id ON pengiriman (transaksi_id);
-CREATE INDEX IF NOT EXISTS idx_pengiriman_pengirim_id ON pengiriman (pengirim_id);
+CREATE INDEX IF NOT EXISTS idx_pengiriman_pengguna_id ON pengiriman (pengguna_id);
 CREATE INDEX IF NOT EXISTS idx_laporan_kendala_pengiriman_id ON laporan_kendala (pengiriman_id);
 CREATE INDEX IF NOT EXISTS idx_penukaran_transaksi_id ON penukaran (transaksi_id);
 CREATE INDEX IF NOT EXISTS idx_detail_penukaran_penukaran_id ON detail_penukaran (penukaran_id);
@@ -329,12 +345,12 @@ ALTER TABLE notifikasi ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pelanggan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE barang ENABLE ROW LEVEL SECURITY;
 ALTER TABLE satuan_barang ENABLE ROW LEVEL SECURITY;
-ALTER TABLE rencana_restok ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pemasok ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pesanan_pembelian ENABLE ROW LEVEL SECURITY;
+ALTER TABLE detail_pesanan ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pembayaran_pemasok ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mutasi_barang ENABLE ROW LEVEL SECURITY;
 ALTER TABLE detail_mutasi_barang ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tagihan_pemasok ENABLE ROW LEVEL SECURITY;
-ALTER TABLE pembayaran_pemasok ENABLE ROW LEVEL SECURITY;
 ALTER TABLE transaksi ENABLE ROW LEVEL SECURITY;
 ALTER TABLE detail_transaksi ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pembayaran ENABLE ROW LEVEL SECURITY;
@@ -369,13 +385,17 @@ CREATE POLICY "Kelola data satuan_barang" ON satuan_barang FOR ALL TO anon, auth
     USING (id_satuan_barang IS NOT NULL AND barang_id IS NOT NULL)
     WITH CHECK (id_satuan_barang IS NOT NULL AND barang_id IS NOT NULL AND jumlah_konversi > 0 AND harga_jual_awal >= 0);
 
-CREATE POLICY "Kelola data rencana_restok" ON rencana_restok FOR ALL TO anon, authenticated
-    USING (id_restok IS NOT NULL AND barang_id IS NOT NULL)
-    WITH CHECK (id_restok IS NOT NULL AND barang_id IS NOT NULL AND jumlah_restok >= 0);
-
 CREATE POLICY "Kelola data pemasok" ON pemasok FOR ALL TO anon, authenticated
     USING (id_pemasok IS NOT NULL AND char_length(nama) > 0)
     WITH CHECK (id_pemasok IS NOT NULL AND char_length(nama) > 0);
+
+CREATE POLICY "Kelola data pesanan_pembelian" ON pesanan_pembelian FOR ALL TO anon, authenticated
+    USING (id_pesanan IS NOT NULL AND pemasok_id IS NOT NULL)
+    WITH CHECK (id_pesanan IS NOT NULL AND pemasok_id IS NOT NULL AND char_length(no_pesanan) > 0 AND total >= 0 AND sisa_tagihan >= 0);
+
+CREATE POLICY "Kelola data detail_pesanan" ON detail_pesanan FOR ALL TO anon, authenticated
+    USING (id_detail_pesanan IS NOT NULL AND pesanan_id IS NOT NULL AND satuan_barang_id IS NOT NULL)
+    WITH CHECK (id_detail_pesanan IS NOT NULL AND pesanan_id IS NOT NULL AND satuan_barang_id IS NOT NULL AND jumlah_pesan > 0);
 
 CREATE POLICY "Kelola data mutasi_barang" ON mutasi_barang FOR ALL TO anon, authenticated
     USING (id_mutasi IS NOT NULL AND jenis IN ('masuk', 'keluar', 'penyesuaian', 'retur'))
@@ -385,13 +405,9 @@ CREATE POLICY "Kelola data detail_mutasi_barang" ON detail_mutasi_barang FOR ALL
     USING (id_detail_mutasi IS NOT NULL AND mutasi_id IS NOT NULL AND barang_id IS NOT NULL)
     WITH CHECK (id_detail_mutasi IS NOT NULL AND mutasi_id IS NOT NULL AND barang_id IS NOT NULL AND jumlah > 0);
 
-CREATE POLICY "Kelola data tagihan_pemasok" ON tagihan_pemasok FOR ALL TO anon, authenticated
-    USING (id_tagihan IS NOT NULL AND pemasok_id IS NOT NULL)
-    WITH CHECK (id_tagihan IS NOT NULL AND pemasok_id IS NOT NULL AND jumlah_tagihan >= 0 AND sisa_tagihan >= 0);
-
 CREATE POLICY "Kelola data pembayaran_pemasok" ON pembayaran_pemasok FOR ALL TO anon, authenticated
-    USING (id_pembayaran_pemasok IS NOT NULL AND tagihan_id IS NOT NULL)
-    WITH CHECK (id_pembayaran_pemasok IS NOT NULL AND tagihan_id IS NOT NULL AND nominal >= 0);
+    USING (id_pembayaran_pemasok IS NOT NULL AND pesanan_id IS NOT NULL)
+    WITH CHECK (id_pembayaran_pemasok IS NOT NULL AND pesanan_id IS NOT NULL AND nominal >= 0);
 
 CREATE POLICY "Kelola data transaksi" ON transaksi FOR ALL TO anon, authenticated
     USING (id_transaksi IS NOT NULL AND char_length(no_nota) > 0)
@@ -738,31 +754,35 @@ INSERT INTO satuan_barang (id_satuan_barang, barang_id, nama_satuan, jumlah_konv
 ('cb000000-0000-0000-0000-000000000129', 'c0000000-0000-0000-0000-000000000129', 'Box', 1, 137500, 30.00, 178750),
 ('cb000000-0000-0000-0000-000000000130', 'c0000000-0000-0000-0000-000000000130', 'Dus', 1, 23000, 30.00, 29900);
 
--- 5.6 Data Mutasi Barang & Detail Mutasi Barang
-INSERT INTO mutasi_barang (id_mutasi, pengguna_id, pemasok_id, jenis, no_surat_jalan, jenis_bayar, tujuan, alasan, tanggal) VALUES
-('e0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002', '90000000-0000-0000-0000-000000000001', 'masuk', 'SJ-20260123-01', 'tempo', 'Gudang Utama', 'Stok Masuk Pipa Paralon 23/01/2026', '2026-01-23T08:00:00+07:00'),
-('e0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000002', '90000000-0000-0000-0000-000000000002', 'masuk', 'SJ-20260122-01', 'tunai', 'Gudang Utama', 'Stok Masuk Alat & Perlengkapan 22/01/2026', '2026-01-22T09:00:00+07:00'),
-('e0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000002', '90000000-0000-0000-0000-000000000003', 'masuk', 'SJ-20260121-01', 'tunai', 'Gudang Utama', 'Barang Masuk Semen 3 Roda 21/01/2026', '2026-01-21T08:30:00+07:00'),
+-- 5.6 Data Pesanan Pembelian, Detail Pesanan, Pembayaran Pemasok & Mutasi Barang
+INSERT INTO pesanan_pembelian (id_pesanan, pemasok_id, pengguna_id, no_pesanan, nama_sales, tanggal_pesan, jenis_bayar, total, sisa_tagihan, status_barang, status_bayar) VALUES
+('91000000-0000-0000-0000-000000000001', '90000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'PO-20260123-001', 'Budi Santoso', '2026-01-23T08:00:00+07:00', 'tempo', 8095945, 3095945, 'diterima', 'sebagian'),
+('91000000-0000-0000-0000-000000000002', '90000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', 'PO-20260122-001', 'Andi Wijaya', '2026-01-22T09:00:00+07:00', 'tunai', 1500000, 0, 'diterima', 'lunas'),
+('91000000-0000-0000-0000-000000000003', '90000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000001', 'PO-20260121-001', 'Hendra Kusuma', '2026-01-21T08:30:00+07:00', 'tunai', 570000, 0, 'diterima', 'lunas');
+
+INSERT INTO detail_pesanan (id_detail_pesanan, pesanan_id, satuan_barang_id, jumlah_pesan, harga_beli, jumlah_diterima, subtotal) VALUES
+('93000000-0000-0000-0000-000000000001', '91000000-0000-0000-0000-000000000003', 'cb000000-0000-0000-0000-000000000011', 10, 57000, 10, 570000);
+
+INSERT INTO pembayaran_pemasok (id_pembayaran_pemasok, pesanan_id, termin_ke, nominal, tanggal_jatuh_tempo, tanggal_bayar, status, keterangan) VALUES
+('92000000-0000-0000-0000-000000000001', '91000000-0000-0000-0000-000000000001', 1, 5000000, (CURRENT_DATE + INTERVAL '7 days')::date, '2026-01-23T10:00:00+07:00', 'lunas', 'Cicilan termin 1 pesanan pipa Rucika');
+
+INSERT INTO mutasi_barang (id_mutasi, pengguna_id, pesanan_id, jenis, no_surat_jalan, nama_pengantar, tujuan, alasan, tanggal) VALUES
+('e0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002', '91000000-0000-0000-0000-000000000001', 'masuk', 'SJ-20260123-01', 'Budi Santoso', 'Gudang Utama', 'Stok Masuk Pipa Paralon 23/01/2026', '2026-01-23T08:00:00+07:00'),
+('e0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000002', '91000000-0000-0000-0000-000000000002', 'masuk', 'SJ-20260122-01', 'Andi Wijaya', 'Gudang Utama', 'Stok Masuk Alat & Perlengkapan 22/01/2026', '2026-01-22T09:00:00+07:00'),
+('e0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000002', '91000000-0000-0000-0000-000000000003', 'masuk', 'SJ-20260121-01', 'Hendra Kusuma', 'Gudang Utama', 'Barang Masuk Semen 3 Roda 21/01/2026', '2026-01-21T08:30:00+07:00'),
 ('e0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000002', NULL, 'keluar', 'OUT-20260121-01', NULL, 'Penjualan Toko', 'Barang Keluar Semen 3 Roda 15 sak (21/01/2026)', '2026-01-21T14:00:00+07:00');
 
-INSERT INTO detail_mutasi_barang (id_detail_mutasi, mutasi_id, barang_id, satuan_pembelian, jumlah, harga_beli, subtotal, stok_sebelum, stok_sesudah) VALUES
-('f0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000011', 'Sak', 10, 57000, 570000, 100, 110),
-('f0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000011', 'Sak', 15, 63000, 945000, 110, 95),
-('f0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000059', 'Batang', 25, 24144, 603600, 0, 25),
-('f0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000061', 'Batang', 20, 44775, 895500, 0, 20),
-('f0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000066', 'Batang', 5, 201351, 1006755, 0, 5),
-('f0000000-0000-0000-0000-000000000006', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000067', 'Batang', 5, 333604, 1668020, 0, 5),
-('f0000000-0000-0000-0000-000000000007', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000070', 'Batang', 10, 60811, 608110, 0, 10),
-('f0000000-0000-0000-0000-000000000008', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000071', 'Batang', 10, 82162, 821620, 0, 10),
-('f0000000-0000-0000-0000-000000000009', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000072', 'Batang', 15, 109009, 1635135, 0, 15),
-('f0000000-0000-0000-0000-000000000010', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000073', 'Batang', 5, 171441, 857205, 0, 5);
-
--- 5.7 Data Tagihan Pemasok & Pembayaran Pemasok
-INSERT INTO tagihan_pemasok (id_tagihan, pemasok_id, mutasi_id, jumlah_tagihan, sisa_tagihan, tanggal_jatuh_tempo, status) VALUES
-('91000000-0000-0000-0000-000000000001', '90000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 8095945, 3095945, (CURRENT_DATE + INTERVAL '7 days')::date, 'belum_lunas');
-
-INSERT INTO pembayaran_pemasok (id_pembayaran_pemasok, tagihan_id, nominal, keterangan) VALUES
-('92000000-0000-0000-0000-000000000001', '91000000-0000-0000-0000-000000000001', 5000000, 'Cicilan pertama tagihan pipa Rucika');
+INSERT INTO detail_mutasi_barang (id_detail_mutasi, mutasi_id, barang_id, satuan, jumlah, jumlah_rusak, stok_sebelum, stok_sesudah) VALUES
+('f0000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000011', 'Sak', 10, 0, 100, 110),
+('f0000000-0000-0000-0000-000000000002', 'e0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-000000000011', 'Sak', 15, 0, 110, 95),
+('f0000000-0000-0000-0000-000000000003', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000059', 'Batang', 25, 0, 0, 25),
+('f0000000-0000-0000-0000-000000000004', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000061', 'Batang', 20, 0, 0, 20),
+('f0000000-0000-0000-0000-000000000005', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000066', 'Batang', 5, 0, 0, 5),
+('f0000000-0000-0000-0000-000000000006', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000067', 'Batang', 5, 0, 0, 5),
+('f0000000-0000-0000-0000-000000000007', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000070', 'Batang', 10, 0, 0, 10),
+('f0000000-0000-0000-0000-000000000008', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000071', 'Batang', 10, 0, 0, 10),
+('f0000000-0000-0000-0000-000000000009', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000072', 'Batang', 15, 0, 0, 15),
+('f0000000-0000-0000-0000-000000000010', 'e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000073', 'Batang', 5, 0, 0, 5);
 
 -- 5.8 Data Transaksi Penjualan
 INSERT INTO transaksi (id_transaksi, no_nota, pengguna_id, pelanggan_id, jenis_pembayaran, total, jumlah_dibayar, sisa_tagihan, status_bayar, perlu_dikirim, tanggal) VALUES
@@ -783,9 +803,9 @@ INSERT INTO pembayaran (transaksi_id, metode, nominal, referensi_gateway, status
 ('d0000000-0000-0000-0000-000000000003', 'va', 2000000, 'MID-VA-BCA-102948', 'berhasil', NOW() - INTERVAL '4 hours');
 
 -- 5.11 Data Kasbon / Piutang
-INSERT INTO kasbon (pelanggan_id, transaksi_id, jumlah_kasbon, status, tanggal_pengajuan, tanggal_keputusan) VALUES
-('b0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000003', 6500000, 'disetujui', NOW() - INTERVAL '4 hours', NOW() - INTERVAL '3 hours'),
-('b0000000-0000-0000-0000-000000000003', NULL, 3150000, 'menunggu', NOW() - INTERVAL '1 days', NULL);
+INSERT INTO kasbon (pelanggan_id, transaksi_id, jumlah_kasbon, status) VALUES
+('b0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000003', 6500000, 'disetujui'),
+('b0000000-0000-0000-0000-000000000003', NULL, 3150000, 'menunggu');
 
 -- 5.12 Data Log Aktivitas Awal
 INSERT INTO log_aktivitas (pengguna_id, modul, aktivitas, data_sebelum, data_sesudah) VALUES

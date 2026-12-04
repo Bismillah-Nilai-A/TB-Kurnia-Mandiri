@@ -1,14 +1,27 @@
 "use client";
 
+import { useEffect } from "react";
 import { PageHeader } from "@/components/ui/page-header";
-import { Printer, AlertCircle, ShoppingCart } from "lucide-react";
+import { Button, ResponsiveTabs } from "@/components/ui";
+import {
+  Printer,
+  AlertCircle,
+  ShoppingCart,
+  RefreshCcw,
+  Download,
+} from "lucide-react";
+import { useSessionUser } from "@/lib/use-session-user";
 import { useTransaksi } from "./use-transaksi";
 import { KatalogPos } from "./komponen/KatalogPos";
 import { KeranjangPos } from "./komponen/KeranjangPos";
 import { TabelRiwayatTransaksi } from "./komponen/TabelRiwayatTransaksi";
+import { TabelPenukaranBarang } from "./komponen/TabelPenukaranBarang";
 import { ModalStrukTransaksi } from "./komponen/ModalStrukTransaksi";
 
 export function TransaksiPage() {
+  const { role } = useSessionUser();
+  const isAdmin = role === "admin";
+
   const {
     mode,
     setMode,
@@ -17,7 +30,9 @@ export function TransaksiPage() {
     activeTab,
     setActiveTab,
     transactions,
+    barangList,
     pelangganList,
+    penukaranList,
     loading,
     error,
     setError,
@@ -54,40 +69,64 @@ export function TransaksiPage() {
     filteredTransactions,
     handleCheckoutPOS,
     finalizeTransactionToDB,
+    handleProsesPenukaran,
+    handleTolakPenukaran,
+    handleExportRekapCSV,
   } = useTransaksi();
+
+  useEffect(() => {
+    if (isAdmin && mode !== "riwayat") {
+      setMode("riwayat");
+    }
+  }, [isAdmin, mode, setMode]);
+
+  const activeMode = isAdmin ? "riwayat" : mode;
+  const menungguTukarCount = penukaranList.filter(
+    (p) => p.status === "menunggu"
+  ).length;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        crumbs={[{ label: "Penjualan" }, { label: "Transaksi Kasir" }]}
-        title="Transaksi Kasir"
+        crumbs={[
+          { label: isAdmin ? "Penjualan & Pengiriman" : "Penjualan & Pelanggan" },
+          { label: isAdmin ? "Riwayat Transaksi" : "Kasir & Penukaran" },
+        ]}
+        title={isAdmin ? "Riwayat Transaksi & Rekap" : "Kasir & Penukaran Barang"}
         actions={
-          <div className="flex items-center gap-2 bg-white p-1 rounded-xl border border-[#CBD5E1]">
-            <button
-              onClick={() => setMode("pos")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                mode === "pos"
-                  ? "bg-blue-600 text-white"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              <ShoppingCart className="w-4 h-4" />
-              <span>Kasir POS Baru</span>
-            </button>
-            <button
-              onClick={() => setMode("riwayat")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                mode === "riwayat"
-                  ? "bg-blue-600 text-white"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              <Printer className="w-4 h-4" />
-              <span>Riwayat Nota ({transactions.length})</span>
-            </button>
-          </div>
+          isAdmin ? (
+            <Button onClick={handleExportRekapCSV}>
+              <Download className="w-4 h-4" />
+              <span>Ekspor Rekap ke CSV</span>
+            </Button>
+          ) : undefined
         }
       />
+
+      {!isAdmin && (
+        <ResponsiveTabs
+          value={activeMode}
+          onChange={(v) => setMode(v)}
+          aria-label="Pilih mode transaksi kasir"
+          options={[
+            {
+              id: "pos",
+              label: "Kasir POS Baru",
+              icon: ShoppingCart,
+            },
+            {
+              id: "penukaran",
+              label: `Penukaran Barang (${menungguTukarCount > 0 ? `${menungguTukarCount} baru` : penukaranList.length})`,
+              icon: RefreshCcw,
+            },
+            {
+              id: "riwayat",
+              label: `Riwayat Nota (${transactions.length})`,
+              icon: Printer,
+            },
+          ]}
+        />
+      )}
 
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between text-sm text-red-700 print:hidden">
@@ -96,16 +135,16 @@ export function TransaksiPage() {
             <span>{error}</span>
           </div>
           <button
+            type="button"
             onClick={() => setError(null)}
-            className="text-xs underline font-semibold"
+            className="text-xs underline font-semibold cursor-pointer"
           >
             Tutup
           </button>
         </div>
       )}
 
-      {/* MODE 1: KASIR POS MULTI-ITEM */}
-      {mode === "pos" && (
+      {activeMode === "pos" && !isAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch pb-6 print:hidden">
           <KatalogPos
             searchProduk={searchProduk}
@@ -117,6 +156,10 @@ export function TransaksiPage() {
             filteredProducts={filteredProducts}
             cart={cart}
             addToCart={addToCart}
+            onCariAlternatif={(kat) => {
+              setKategoriProduk(kat);
+              setSearchProduk("");
+            }}
           />
           <KeranjangPos
             cart={cart}
@@ -143,8 +186,19 @@ export function TransaksiPage() {
         </div>
       )}
 
-      {/* MODE 2: RIWAYAT NOTA & CETAK ULANG STRUK */}
-      {mode === "riwayat" && (
+      {activeMode === "penukaran" && !isAdmin && (
+        <TabelPenukaranBarang
+          loading={loading}
+          submitting={submitting}
+          penukaranList={penukaranList}
+          transactions={transactions}
+          barangList={barangList}
+          onProsesPenukaran={handleProsesPenukaran}
+          onTolakPenukaran={handleTolakPenukaran}
+        />
+      )}
+
+      {activeMode === "riwayat" && (
         <TabelRiwayatTransaksi
           searchTrx={searchTrx}
           setSearchTrx={setSearchTrx}

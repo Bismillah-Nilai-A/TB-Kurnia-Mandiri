@@ -3,11 +3,16 @@
 import { PageHeader } from "@/components/ui/page-header";
 import { Button, SearchField, ResponsiveTabs } from "@/components/ui";
 import { Plus } from "lucide-react";
+import { useSessionUser } from "@/lib/use-session-user";
 import { usePengiriman } from "./use-pengiriman";
 import { TabelPengiriman } from "./komponen/TabelPengiriman";
 import { ModalPengiriman } from "./komponen/ModalPengiriman";
 
 export function PengirimanPage() {
+  const { user, role } = useSessionUser();
+  const isKasir = role === "kasir";
+  const isPengirim = role === "pengirim";
+
   const {
     search,
     setSearch,
@@ -56,32 +61,55 @@ export function PengirimanPage() {
     handleUpdateAction,
   } = usePengiriman();
 
+  const scopedList =
+    isPengirim && user?.id
+      ? list.filter((i) => !i.pengguna_id || i.pengguna_id === user.id)
+      : list;
+  const scopedFiltered =
+    isPengirim && user?.id
+      ? filtered.filter((i) => !i.pengguna_id || i.pengguna_id === user.id)
+      : filtered;
+
+  const pageTitle = isPengirim
+    ? "Tugas, Proses & Riwayat Pengiriman"
+    : isKasir
+      ? "Penugasan Pengiriman"
+      : "Pemantauan & Kendala Pengiriman";
+
+  const crumbRoot = isPengirim
+    ? "Operasional Lapangan"
+    : isKasir
+      ? "Penjualan & Pelanggan"
+      : "Penjualan & Pengiriman";
+
   return (
     <div className="flex flex-col gap-6">
-      {/* Header */}
       <PageHeader
-        crumbs={[{ label: "Penjualan" }, { label: "Pengiriman" }]}
-        title="Pengiriman"
+        crumbs={[{ label: crumbRoot }, { label: pageTitle }]}
+        title={pageTitle}
         actions={
-          <Button onClick={() => setShowNewModal(true)}>
-            <Plus className="w-4 h-4" />
-            <span>Buat Penugasan</span>
-          </Button>
+          isKasir ? (
+            <Button onClick={() => setShowNewModal(true)}>
+              <Plus className="w-4 h-4" />
+              <span>Buat Penugasan</span>
+            </Button>
+          ) : undefined
         }
       />
 
-      {/* Ringkasan */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="km-card p-5">
           <p className="text-xs font-semibold text-gray-500">Total Penugasan</p>
-          <p className="mt-1 text-xl font-bold text-gray-900">{list.length}</p>
+          <p className="mt-1 text-xl font-bold text-gray-900">
+            {scopedList.length}
+          </p>
         </div>
         <div className="km-card p-5">
           <p className="text-xs font-semibold text-gray-500">
             Menunggu Dikirim
           </p>
           <p className="mt-1 text-xl font-bold text-amber-600">
-            {list.filter((i) => i.status === "belum_dikirim").length}
+            {scopedList.filter((i) => i.status === "belum_dikirim").length}
           </p>
         </div>
         <div className="km-card p-5">
@@ -89,18 +117,17 @@ export function PengirimanPage() {
             Dalam Perjalanan
           </p>
           <p className="mt-1 text-xl font-bold text-blue-600">
-            {list.filter((i) => i.status === "sedang_dikirim").length}
+            {scopedList.filter((i) => i.status === "sedang_dikirim").length}
           </p>
         </div>
         <div className="km-card p-5">
           <p className="text-xs font-semibold text-gray-500">Selesai</p>
           <p className="mt-1 text-xl font-bold text-emerald-600">
-            {list.filter((i) => i.status === "diterima").length}
+            {scopedList.filter((i) => i.status === "diterima").length}
           </p>
         </div>
       </div>
 
-      {/* Filter & Pencarian */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchField
           placeholder="Cari nama penerima, nomor nota, atau alamat tujuan..."
@@ -117,7 +144,7 @@ export function PengirimanPage() {
             { id: "belum_dikirim", label: "Menunggu" },
             { id: "sedang_dikirim", label: "Dalam Perjalanan" },
             { id: "diterima", label: "Selesai" },
-            { id: "gagal", label: "Retur / Gagal" },
+            { id: "gagal", label: "Kendala / Tukar" },
           ]}
         />
       </div>
@@ -126,19 +153,20 @@ export function PengirimanPage() {
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between text-sm text-red-700">
           <span>{error}</span>
           <button
+            type="button"
             onClick={() => setError(null)}
-            className="text-xs underline font-semibold"
+            className="text-xs underline font-semibold cursor-pointer"
           >
             Tutup
           </button>
         </div>
       )}
 
-      {/* Tabel Pengiriman & Laporan Kendala */}
       <TabelPengiriman
+        canProcessFieldActions={isPengirim}
         loading={loading}
-        list={list}
-        filtered={filtered}
+        list={scopedList}
+        filtered={scopedFiltered}
         kendalaList={kendalaList}
         transaksiList={transaksiList}
         pengirimList={pengirimList}
@@ -147,7 +175,6 @@ export function PengirimanPage() {
         onPreviewFoto={setPreviewItem}
       />
 
-      {/* Modal Penugasan, Konfirmasi/Kamera/Upload, dan Preview Foto */}
       <ModalPengiriman
         submitting={submitting}
         showNewModal={showNewModal}

@@ -14,6 +14,7 @@ import {
   tolakKasbonDB,
   simpanPelangganDB,
   hapusPelangganDB,
+  kirimPengingatPiutangDB,
 } from "./layanan-piutang";
 
 export function usePiutang() {
@@ -26,6 +27,7 @@ export function usePiutang() {
   const [kasbonList, setKasbonList] = useState<KasbonJoined[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Modal Pembayaran Piutang (BYR-02..05)
@@ -203,6 +205,22 @@ export function usePiutang() {
     (k) => k.status === "menunggu"
   ).length;
 
+  const handleKirimPengingat = async (tagihan: PiutangTransaksi) => {
+    setSubmitting(true);
+    setError(null);
+    setInfoMessage(null);
+    try {
+      const msg = await kirimPengingatPiutangDB(tagihan);
+      setInfoMessage(msg);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal mengirim pengingat tagihan"
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return {
     activeTab,
     setActiveTab,
@@ -214,6 +232,8 @@ export function usePiutang() {
     loading,
     error,
     setError,
+    infoMessage,
+    setInfoMessage,
     submitting,
     bayarModal,
     setBayarModal,
@@ -245,5 +265,6 @@ export function usePiutang() {
     handleDeletePelanggan,
     openTambahPelangganModal,
     openEditPelangganModal,
+    handleKirimPengingat,
   };
 }

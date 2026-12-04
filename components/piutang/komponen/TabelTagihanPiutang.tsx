@@ -10,30 +10,36 @@ import {
   Button,
   TablePagination,
 } from "@/components/ui";
-import { Banknote, CheckCircle2, XCircle } from "lucide-react";
+import { Banknote, CheckCircle2, XCircle, Send } from "lucide-react";
+import type { Role } from "@/lib/db";
 import type { PiutangTransaksi, KasbonJoined } from "../layanan-piutang";
 
 interface TabelTagihanPiutangProps {
+  role: Role;
   activeTab: "tagihan" | "persetujuan";
   loading: boolean;
   submitting: boolean;
   tagihanList: PiutangTransaksi[];
   kasbonList: KasbonJoined[];
   onOpenBayarModal: (tagihan: PiutangTransaksi) => void;
+  onKirimPengingat: (tagihan: PiutangTransaksi) => void;
   onSetujuiKasbon: (kasbon: KasbonJoined) => void;
   onOpenTolakModal: (kasbon: KasbonJoined) => void;
 }
 
 export function TabelTagihanPiutang({
+  role,
   activeTab,
   loading,
   submitting,
   tagihanList,
   kasbonList,
   onOpenBayarModal,
+  onKirimPengingat,
   onSetujuiKasbon,
   onOpenTolakModal,
 }: TabelTagihanPiutangProps) {
+  const isAdmin = role === "admin";
   const [tagihanPage, setTagihanPage] = useState(1);
   const [tagihanPageSize, setTagihanPageSize] = useState(10);
 
@@ -113,13 +119,25 @@ export function TabelTagihanPiutang({
                           {new Date(t.tanggal).toLocaleDateString("id-ID")}
                         </td>
                         <td className="py-3 px-4 text-center">
-                          <Button
-                            size="sm"
-                            onClick={() => onOpenBayarModal(t)}
-                          >
-                            <Banknote className="w-3.5 h-3.5" />
-                            <span>Bayar</span>
-                          </Button>
+                          {isAdmin ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={submitting}
+                              onClick={() => onKirimPengingat(t)}
+                            >
+                              <Send className="w-3.5 h-3.5 text-blue-600" />
+                              <span>Kirim Tagihan</span>
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              onClick={() => onOpenBayarModal(t)}
+                            >
+                              <Banknote className="w-3.5 h-3.5" />
+                              <span>Bayar</span>
+                            </Button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -164,7 +182,9 @@ export function TabelTagihanPiutang({
               {pagedKasbon.map((k) => (
                 <tr key={k.id} className="hover:bg-gray-50">
                   <td className="py-3 px-4 text-xs text-gray-500 whitespace-nowrap">
-                    {new Date(k.tanggal_pengajuan).toLocaleDateString("id-ID")}
+                    {k.transaksi?.tanggal
+                      ? new Date(k.transaksi.tanggal).toLocaleDateString("id-ID")
+                      : "-"}
                   </td>
                   <td className="py-3 px-4 font-medium text-gray-900">
                     {k.pelanggan?.nama || "-"}
@@ -189,31 +209,37 @@ export function TabelTagihanPiutang({
                   </td>
                   <td className="py-3 px-4 text-xs text-gray-500">
                     {k.alasan_penolakan ||
-                      (k.tanggal_keputusan
-                        ? `Diputuskan ${new Date(k.tanggal_keputusan).toLocaleDateString("id-ID")}`
+                      (k.status === "disetujui" || k.status === "lunas"
+                        ? "Disetujui"
                         : "Menunggu verifikasi")}
                   </td>
                   <td className="py-3 px-4 text-center">
                     {k.status === "menunggu" ? (
-                      <div className="flex items-center justify-center gap-1.5">
-                        <Button
-                          size="sm"
-                          onClick={() => onSetujuiKasbon(k)}
-                          disabled={submitting}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Setujui</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => onOpenTolakModal(k)}
-                          disabled={submitting}
-                        >
-                          <XCircle className="w-3.5 h-3.5 text-red-600" />
-                          <span>Tolak</span>
-                        </Button>
-                      </div>
+                      isAdmin ? (
+                        <div className="flex items-center justify-center gap-1.5">
+                          <Button
+                            size="sm"
+                            onClick={() => onSetujuiKasbon(k)}
+                            disabled={submitting}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Setujui</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => onOpenTolakModal(k)}
+                            disabled={submitting}
+                          >
+                            <XCircle className="w-3.5 h-3.5 text-red-600" />
+                            <span>Tolak</span>
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-amber-700">
+                          Menunggu Pemilik
+                        </span>
+                      )
                     ) : (
                       <span className="text-xs text-gray-500">Selesai</span>
                     )}

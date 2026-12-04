@@ -21,5 +21,5 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "/pengaturan",
   ],
   kasir: ["/dashboard", "/barang", "/transaksi", "/piutang", "/pengiriman"],
-  pengirim: ["/dashboard", "/pengiriman", "/transaksi"],
+  pengirim: ["/dashboard", "/pengiriman"],
 };
