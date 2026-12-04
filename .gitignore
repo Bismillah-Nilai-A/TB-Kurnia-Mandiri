@@ -54,3 +54,6 @@ public/icon/icon.svg/.hermes-tmp*
 skills-lock.json
 stop-slop/
 
+# python virtual environment
+.venv/
+
