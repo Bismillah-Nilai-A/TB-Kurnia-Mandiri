@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import {
   DEFAULT_REPORT_SUMMARY,
   downloadExcelCSV,
+  formatIsoDateCell,
   muatDataLaporanSupabase,
   type PreviewTabLaporan,
   type ReportSummary,
@@ -32,7 +33,7 @@ export function useLaporan() {
     setLoading(true);
     try {
       const { trxs, brgs, muts, ksbs, summary: nextSummary } =
-        await muatDataLaporanSupabase();
+        await muatDataLaporanSupabase(dariTanggal, sampaiTanggal);
       setTrxRows(trxs);
       setBarangRows(brgs);
       setMutasiRows(muts);
@@ -41,11 +42,13 @@ export function useLaporan() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dariTanggal, sampaiTanggal]);
 
   useEffect(() => {
     fetchReportData();
   }, [fetchReportData]);
+
+  const periodeLabel = `Periode: ${dariTanggal} s/d ${sampaiTanggal} | Diunduh: ${new Date().toLocaleDateString("id-ID")}`;
 
   const handleExportStokExcel = () => {
     const headers = [
@@ -53,7 +56,6 @@ export function useLaporan() {
       "Kategori",
       "Nama Barang",
       "Satuan Dasar",
-      "Harga Beli Pemasok (Rp)",
       "Harga Modal (Rp)",
       "Harga Jual Awal (Rp)",
       "Stok Terkini",
@@ -66,7 +68,6 @@ export function useLaporan() {
       String(b.kategori || ""),
       String(b.nama || ""),
       String(b.satuan_dasar || b.satuan || "Pcs"),
-      Number(b.harga_beli || 0),
       Number(b.harga_modal || b.harga_beli || 0),
       Number(b.harga || 0),
       Number(b.stok || 0),
@@ -77,7 +78,16 @@ export function useLaporan() {
     downloadExcelCSV(
       "Laporan_Stok_dan_Daftar_Harga_CV_Kurnia_Mandiri",
       headers,
-      rows
+      rows,
+      {
+        sheetName: "Stok & Harga",
+        title: "CV Kurnia Mandiri - Laporan Stok & Daftar Harga",
+        subtitle: `Diunduh: ${new Date().toLocaleDateString("id-ID")} | Total Katalog: ${rows.length} barang`,
+        summary: {
+          label: "TOTAL PERSEDIAAN",
+          sumColumnIndices: [6, 8, 9],
+        },
+      }
     );
   };
 
@@ -85,7 +95,7 @@ export function useLaporan() {
     const headers = [
       "Tanggal",
       "Jenis Mutasi",
-      "No Referensi",
+      "No. Referensi",
       "Kode Barang",
       "Nama Barang",
       "Stok Sebelum",
@@ -93,17 +103,15 @@ export function useLaporan() {
       "Stok Sesudah",
       "Harga Satuan (Rp)",
       "Total Harga (Rp)",
-      "Supplier / Tujuan",
+      "Pemasok / Tujuan",
       "Keterangan",
     ];
     const rows = mutasiRows.map((m) => {
       const mut = (m.mutasi as Record<string, unknown>) || {};
       const brg = (m.barang as Record<string, unknown>) || {};
       return [
-        mut.tanggal
-          ? new Date(String(mut.tanggal)).toLocaleDateString("id-ID")
-          : "-",
-        String(mut.jenis || ""),
+        formatIsoDateCell(mut.tanggal),
+        String(mut.jenis || "").toUpperCase(),
         String(mut.no_referensi || "-"),
         String(brg.kode_barang || ""),
         String(brg.nama || ""),
@@ -113,15 +121,32 @@ export function useLaporan() {
         Number(m.harga_satuan || 0),
         Number(m.total_harga || 0),
         String(mut.supplier || mut.tujuan || "-"),
-        String(m.keterangan || ""),
+        String(m.keterangan || "-"),
       ];
     });
-    downloadExcelCSV("Laporan_Keluar_Masuk_Barang_Otomatis", headers, rows);
+    downloadExcelCSV("Laporan_Keluar_Masuk_Barang_Otomatis", headers, rows, {
+      sheetName: "Keluar Masuk",
+      title: "CV Kurnia Mandiri - Laporan Barang Masuk & Keluar",
+      subtitle: periodeLabel,
+      summary: {
+        label: "TOTAL MUTASI",
+        sumColumnIndices: [6, 9],
+      },
+    });
+  };
+
+  const formatStatusBayarLabel = (raw: unknown) => {
+    const s = String(raw || "").toLowerCase();
+    if (s === "lunas") return "LUNAS";
+    if (s === "sebagian") return "BAYAR SEBAGIAN";
+    if (s === "menunggu") return "BELUM LUNAS";
+    if (s === "dibatalkan") return "DIBATALKAN";
+    return s.toUpperCase() || "-";
   };
 
   const handleExportPenjualanExcel = () => {
     const headers = [
-      "No Nota",
+      "No. Nota",
       "Tanggal",
       "Pelanggan",
       "Metode Pembayaran",
@@ -134,25 +159,31 @@ export function useLaporan() {
       const plg = (t.pelanggan as Record<string, unknown>) || {};
       return [
         String(t.no_nota || ""),
-        t.tanggal
-          ? new Date(String(t.tanggal)).toLocaleDateString("id-ID")
-          : "-",
+        formatIsoDateCell(t.tanggal),
         String(plg.nama || "Pelanggan Umum"),
         String(t.jenis_pembayaran || "").toUpperCase(),
         Number(t.total || 0),
         Number(t.jumlah_dibayar || 0),
         Number(t.sisa_tagihan || 0),
-        String(t.status_bayar || "").toUpperCase(),
+        formatStatusBayarLabel(t.status_bayar),
       ];
     });
-    downloadExcelCSV("Laporan_Rekap_Penjualan_POS", headers, rows);
+    downloadExcelCSV("Laporan_Rekap_Penjualan_POS", headers, rows, {
+      sheetName: "Rekap Penjualan",
+      title: "CV Kurnia Mandiri - Rekapitulasi Penjualan POS",
+      subtitle: periodeLabel,
+      summary: {
+        label: "TOTAL PENJUALAN",
+        sumColumnIndices: [4, 5, 6],
+      },
+    });
   };
 
   const handleExportPiutangExcel = () => {
     const headers = [
       "Tanggal Pengajuan",
       "Pelanggan",
-      "No Nota",
+      "No. Nota",
       "Jumlah Kasbon (Rp)",
       "Status Kasbon",
       "Alasan Penolakan",
@@ -161,9 +192,7 @@ export function useLaporan() {
       const plg = (k.pelanggan as Record<string, unknown>) || {};
       const trx = (k.transaksi as Record<string, unknown>) || {};
       return [
-        trx.tanggal
-          ? new Date(String(trx.tanggal)).toLocaleDateString("id-ID")
-          : "-",
+        formatIsoDateCell(k.tanggal_pengajuan || trx.tanggal),
         String(plg.nama || "-"),
         String(trx.no_nota || "-"),
         Number(k.jumlah_kasbon || 0),
@@ -171,7 +200,15 @@ export function useLaporan() {
         String(k.alasan_penolakan || "-"),
       ];
     });
-    downloadExcelCSV("Laporan_Piutang_dan_Kasbon_Pelanggan", headers, rows);
+    downloadExcelCSV("Laporan_Piutang_dan_Kasbon_Pelanggan", headers, rows, {
+      sheetName: "Piutang & Kasbon",
+      title: "CV Kurnia Mandiri - Laporan Piutang & Kasbon Pelanggan",
+      subtitle: periodeLabel,
+      summary: {
+        label: "TOTAL KASBON",
+        sumColumnIndices: [3],
+      },
+    });
   };
 
   return {

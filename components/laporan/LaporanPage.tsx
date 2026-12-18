@@ -68,39 +68,84 @@ export function LaporanPage() {
   const csvOptions = [
     {
       id: "stok",
-      label: "CSV Stok",
+      label: "Excel Stok",
       subtitle: `Daftar harga & stok (${barangRows.length} barang)`,
       icon: FileSpreadsheet,
       onClick: handleExportStokExcel,
     },
     {
       id: "mutasi",
-      label: "CSV Mutasi",
+      label: "Excel Mutasi",
       subtitle: `Riwayat keluar masuk (${mutasiRows.length} data)`,
       icon: FileSpreadsheet,
       onClick: handleExportMutasiExcel,
     },
     {
       id: "penjualan",
-      label: "CSV Penjualan",
+      label: "Excel Penjualan",
       subtitle: `Rekap nota penjualan (${trxRows.length} nota)`,
       icon: Download,
       onClick: handleExportPenjualanExcel,
     },
     {
       id: "piutang",
-      label: "CSV Piutang",
+      label: "Excel Piutang",
       subtitle: `Data kasbon pelanggan (${kasbonRows.length} data)`,
       icon: Download,
       onClick: handleExportPiutangExcel,
     },
   ];
 
+  const previewLabelMap = {
+    penjualan: "Rekapitulasi Penjualan",
+    stok: "Daftar Harga & Stok Barang",
+    mutasi: "Barang Masuk & Keluar",
+    piutang: "Piutang & Kasbon Pelanggan",
+  } as const;
+
+  const formatTanggalIndo = (iso: string) => {
+    if (!iso) return "-";
+    const d = new Date(`${iso}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 print:gap-3">
+      {/* Kop Laporan Khusus Cetak PDF */}
+      <div className="hidden print:flex items-start justify-between gap-4 pb-3 border-b-2 border-[#1E293B]">
+        <div>
+          <div className="text-base font-bold text-[#0F172A]">
+            CV Kurnia Mandiri
+          </div>
+          <div className="text-sm font-semibold text-[#1E293B]">
+            Laporan &amp; Rekap: {previewLabelMap[previewTab]}
+          </div>
+        </div>
+        <div className="text-right text-[11px] text-[#475569] leading-relaxed">
+          <div>
+            Periode:{" "}
+            <strong className="text-[#0F172A]">
+              {formatTanggalIndo(dariTanggal)} s/d{" "}
+              {formatTanggalIndo(sampaiTanggal)}
+            </strong>
+          </div>
+          <div>
+            Dicetak: {new Date().toLocaleDateString("id-ID")}
+          </div>
+        </div>
+      </div>
+
       <PageHeader
-        crumbs={[{ label: "Laporan & Sistem" }, { label: "Laporan" }]}
-        title="Laporan"
+        crumbs={[
+          { label: "Pengawasan & Sistem" },
+          { label: "Laporan & Rekap" },
+        ]}
+        title="Laporan & Rekap"
         actions={
           <Button variant="secondary" onClick={() => window.print()}>
             <Printer className="w-4 h-4" />
@@ -114,7 +159,9 @@ export function LaporanPage() {
           {/* Baris 1: Filter Rentang Tanggal (Responsif Penuh di Dalam Kartu) */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-end gap-3 w-full">
             <div className="flex flex-col gap-1.5 min-w-0">
-              <Label>Dari Tanggal</Label>
+              <span className="text-xs font-semibold text-gray-700">
+                Dari Tanggal
+              </span>
               <CustomDatePicker
                 value={dariTanggal}
                 onChange={setDariTanggal}
@@ -122,7 +169,9 @@ export function LaporanPage() {
               />
             </div>
             <div className="flex flex-col gap-1.5 min-w-0">
-              <Label>Sampai Tanggal</Label>
+              <span className="text-xs font-semibold text-gray-700">
+                Sampai Tanggal
+              </span>
               <CustomDatePicker
                 value={sampaiTanggal}
                 onChange={setSampaiTanggal}
@@ -146,14 +195,14 @@ export function LaporanPage() {
                 type="button"
                 onClick={() => setCsvMenuOpen((v) => !v)}
                 aria-expanded={csvMenuOpen}
-                aria-label="Menu unduh laporan CSV"
+                aria-label="Menu unduh laporan Excel"
                 className="flex h-11 w-full items-center justify-between gap-2.5 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-sm font-bold text-[#1E293B] shadow-2xs transition-all hover:border-[#2563EB] hover:bg-[#EFF6FF]/40 cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2.5 truncate">
                   <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#2563EB]">
                     <FileSpreadsheet className="h-4 w-4" />
                   </span>
-                  <span className="truncate">Unduh Laporan CSV</span>
+                  <span className="truncate">Unduh Laporan Excel (.xlsx)</span>
                 </span>
                 <ChevronDown
                   className={`h-4 w-4 shrink-0 text-[#64748B] transition-transform duration-200 ${
@@ -165,7 +214,7 @@ export function LaporanPage() {
               {csvMenuOpen && (
                 <div className="absolute right-0 left-0 top-[calc(100%+8px)] z-50 rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.18)]">
                   <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    Pilih Format CSV Excel
+                    Pilih File Excel (.xlsx)
                   </div>
                   <div className="flex flex-col gap-1">
                     {csvOptions.map((opt) => {
@@ -225,34 +274,36 @@ export function LaporanPage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="km-card p-5">
-          <p className="text-xs font-semibold text-gray-500">Total Penjualan</p>
-          <p className="text-xl font-bold text-emerald-600 mt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4 gap-4 print:gap-2.5">
+        <div className="km-card p-5 print:p-3 print:border print:border-[#CBD5E1] print:rounded-lg print:break-inside-avoid">
+          <p className="text-xs print:text-[10px] font-semibold text-gray-500">
+            Total Penjualan
+          </p>
+          <p className="text-xl print:text-sm font-bold text-emerald-600 mt-1">
             Rp {summary.totalPenjualan.toLocaleString("id-ID")}
           </p>
         </div>
-        <div className="km-card p-5">
-          <p className="text-xs font-semibold text-gray-500">
+        <div className="km-card p-5 print:p-3 print:border print:border-[#CBD5E1] print:rounded-lg print:break-inside-avoid">
+          <p className="text-xs print:text-[10px] font-semibold text-gray-500">
             Piutang Belum Lunas
           </p>
-          <p className="text-xl font-bold text-red-600 mt-1">
+          <p className="text-xl print:text-sm font-bold text-red-600 mt-1">
             Rp {summary.totalPiutang.toLocaleString("id-ID")}
           </p>
         </div>
-        <div className="km-card p-5">
-          <p className="text-xs font-semibold text-gray-500">
+        <div className="km-card p-5 print:p-3 print:border print:border-[#CBD5E1] print:rounded-lg print:break-inside-avoid">
+          <p className="text-xs print:text-[10px] font-semibold text-gray-500">
             Nilai Persediaan (Modal)
           </p>
-          <p className="text-xl font-bold text-gray-900 mt-1">
+          <p className="text-xl print:text-sm font-bold text-gray-900 mt-1">
             Rp {summary.nilaiStokModal.toLocaleString("id-ID")}
           </p>
         </div>
-        <div className="km-card p-5">
-          <p className="text-xs font-semibold text-gray-500">
+        <div className="km-card p-5 print:p-3 print:border print:border-[#CBD5E1] print:rounded-lg print:break-inside-avoid">
+          <p className="text-xs print:text-[10px] font-semibold text-gray-500">
             Estimasi Nilai Jual
           </p>
-          <p className="text-xl font-bold text-blue-600 mt-1">
+          <p className="text-xl print:text-sm font-bold text-blue-600 mt-1">
             Rp {summary.nilaiStokJual.toLocaleString("id-ID")}
           </p>
         </div>
