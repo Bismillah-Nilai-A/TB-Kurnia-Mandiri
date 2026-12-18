@@ -196,7 +196,7 @@ export function LoginPage() {
                     isDark ? "text-[#E2E8F0]" : "text-[#1E293B]"
                   }`}
                 >
-                  Username
+                  Nama Pengguna
                 </label>
                 <div className="relative">
                   <User
@@ -213,7 +213,7 @@ export function LoginPage() {
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Masukkan username"
+                    placeholder="Masukkan nama pengguna"
                     className={`h-11 w-full rounded-md border pl-10 pr-3.5 text-sm transition-colors duration-150 focus:outline-none focus:ring-2 ${
                       isDark
                         ? "border-[#334155] bg-[#0F172A] text-[#F8FAFC] placeholder:text-[#94A3B8] hover:border-[#475569] focus:border-[#60A5FA] focus:ring-[#60A5FA]/30"
@@ -313,10 +313,10 @@ export function LoginPage() {
                 isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap"
               }
               title={isDark ? "Mode Terang" : "Mode Gelap"}
-              className={`inline-flex h-11 min-w-11 px-3 shrink-0 items-center justify-center gap-2 rounded-md border text-sm font-medium cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 isDark
                   ? "border-[#334155] bg-[#0F172A] text-[#E2E8F0] hover:bg-[#334155] hover:border-[#475569] hover:text-white focus-visible:outline-[#60A5FA]"
-                  : "border-[#E2E8F0] bg-[#F8FAFC] text-[#1E293B] hover:bg-[#F1F5F9] hover:border-[#CBD5E1] focus-visible:outline-[#2563EB]"
+                  : "border-[#CBD5E1] bg-[#F8FAFC] text-[#1E293B] hover:bg-[#F1F5F9] hover:border-[#94A3B8] focus-visible:outline-[#2563EB]"
               }`}
             >
               {isDark ? (
@@ -324,24 +324,25 @@ export function LoginPage() {
               ) : (
                 <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
-              <span className="hidden min-[380px]:inline">
-                {isDark ? "Mode Terang" : "Mode Gelap"}
-              </span>
             </button>
           </div>
         </section>
 
-        {/* Panel Kanan: Foto Tim Tanpa Halangan Overlay */}
+        {/* Panel Kanan: Foto Tim + Identitas Toko Sesuai Wireframe */}
         <aside
-          aria-label="CV Kurnia Mandiri"
-          className={`lg:col-span-7 flex flex-col justify-between text-white border-t lg:border-t-0 lg:border-l ${
+          aria-label="Identitas Toko CV Kurnia Mandiri"
+          className={`lg:col-span-7 flex flex-col justify-between border-t lg:border-t-0 lg:border-l ${
             isDark
               ? "bg-[#162032] border-[#334155]"
-              : "bg-[#0F172A] border-[#E2E8F0]"
+              : "bg-[#F1F5F9] border-[#E2E8F0]"
           }`}
         >
           {/* Bingkai rasio 16:9 mengikuti dimensi asli 1280x720 agar wajah keempat anggota tim tampil utuh */}
-          <div className="relative aspect-video w-full flex-1 overflow-hidden bg-[#1E293B]">
+          <div
+            className={`relative aspect-video w-full flex-1 overflow-hidden ${
+              isDark ? "bg-[#0F172A]" : "bg-[#E2E8F0]"
+            }`}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/HalamanLogin/Team5.jpeg"
@@ -354,16 +355,24 @@ export function LoginPage() {
           </div>
 
           <div
-            className={`px-5 py-4 sm:px-7 sm:py-5 border-t ${
+            className={`px-6 py-4 border-t ${
               isDark
-                ? "bg-[#162032] border-[#334155]"
-                : "bg-[#0F172A] border-[#1E293B]"
+                ? "bg-[#1E293B] border-[#334155]"
+                : "bg-white border-[#E2E8F0]"
             }`}
           >
-            <h2 className="text-base font-semibold text-white">
+            <h2
+              className={`text-base font-semibold ${
+                isDark ? "text-[#F8FAFC]" : "text-[#1E293B]"
+              }`}
+            >
               CV Kurnia Mandiri
             </h2>
-            <p className="mt-0.5 text-sm text-[#94A3B8]">
+            <p
+              className={`mt-0.5 text-sm ${
+                isDark ? "text-[#94A3B8]" : "text-[#64748B]"
+              }`}
+            >
               Toko Bahan Bangunan
             </p>
           </div>
