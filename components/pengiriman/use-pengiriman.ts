@@ -15,6 +15,7 @@ import {
   createDeliveryDB,
   mulaiKirimDB,
   updateDeliveryActionDB,
+  laporBarangTidakLengkapDB,
 } from "./layanan-pengiriman";
 
 export function usePengiriman() {
@@ -222,6 +223,68 @@ export function usePengiriman() {
     }
   };
 
+  const handleLaporTidakLengkap = async (
+    item: PengirimanRow,
+    catatan?: string
+  ) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await laporBarangTidakLengkapDB(item, catatan);
+      await fetchAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal melaporkan muatan tidak lengkap"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitFieldUpdate = async (params: {
+    selectedItem: PengirimanRow;
+    updateMode: UpdatePengirimanMode;
+    namaPenerimaAktual?: string;
+    jenisKendala?: string;
+    alasanReturText: string;
+    fotoDataUrl: string | null;
+    fotoFileName?: string;
+    fotoMimeType?: string;
+  }) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await updateDeliveryActionDB({
+        selectedItem: params.selectedItem,
+        updateMode: params.updateMode,
+        namaPenerimaAktual:
+          params.namaPenerimaAktual ||
+          params.selectedItem.nama_penerima_aktual ||
+          params.selectedItem.detail_penerima ||
+          "",
+        jenisKendala: params.jenisKendala || jenisKendala,
+        alasanReturText: params.alasanReturText,
+        fotoDataUrl: params.fotoDataUrl,
+        fotoFileName: params.fotoFileName || fotoFileName,
+        fotoMimeType: params.fotoMimeType || fotoMimeType,
+      });
+      stopCameraStream();
+      setFotoDataUrl(null);
+      setFotoFileName("");
+      await fetchAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal menyimpan pembaruan"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleUpdateAction = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedItem) return;
@@ -316,6 +379,8 @@ export function usePengiriman() {
     openActionModal,
     handleCreateDelivery,
     handleMulaiKirim,
+    handleLaporTidakLengkap,
+    handleSubmitFieldUpdate,
     handleUpdateAction,
   };
 }
