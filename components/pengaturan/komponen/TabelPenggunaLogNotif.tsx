@@ -10,6 +10,8 @@ import {
   Input,
   Label,
   CustomSelect,
+  SearchField,
+  TablePagination,
 } from "@/components/ui";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { usernameToSyntheticEmail } from "@/lib/supabase";
@@ -80,6 +82,42 @@ export function TabelPenggunaLogNotif({
   onTriggerCronNotif,
 }: TabelPenggunaLogNotifProps) {
   const [detailLog, setDetailLog] = useState<LogRow | null>(null);
+  const [userPage, setUserPage] = useState(1);
+  const [userPageSize, setUserPageSize] = useState(5);
+  const [logPage, setLogPage] = useState(1);
+  const [logPageSize, setLogPageSize] = useState(5);
+  const [logSearch, setLogSearch] = useState("");
+  const [logRoleFilter, setLogRoleFilter] = useState("SEMUA");
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [users.length]);
+
+  useEffect(() => {
+    setLogPage(1);
+  }, [logs.length, filterModul, logSearch, logRoleFilter]);
+
+  const filteredLogs = logs.filter((l) => {
+    const matchModul = filterModul === "SEMUA" || l.modul === filterModul;
+    const matchRole =
+      logRoleFilter === "SEMUA" || l.pengguna?.role === logRoleFilter;
+    const q = logSearch.trim().toLowerCase();
+    const matchSearch =
+      !q ||
+      (l.pengguna?.nama || "Sistem").toLowerCase().includes(q) ||
+      l.modul.toLowerCase().includes(q) ||
+      l.aktivitas.toLowerCase().includes(q);
+    return matchModul && matchRole && matchSearch;
+  });
+
+  const pagedUsers = users.slice(
+    (userPage - 1) * userPageSize,
+    userPage * userPageSize
+  );
+  const pagedLogs = filteredLogs.slice(
+    (logPage - 1) * logPageSize,
+    logPage * logPageSize
+  );
 
   useEffect(() => {
     if (!detailLog && !showUserModal) return;
@@ -99,10 +137,6 @@ export function TabelPenggunaLogNotif({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Daftar Pengguna</CardTitle>
-            <Button size="sm" onClick={() => setShowUserModal(true)}>
-              <Plus className="w-4 h-4" />
-              <span>Tambah Pengguna</span>
-            </Button>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -118,7 +152,7 @@ export function TabelPenggunaLogNotif({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {users.map((u) => (
+                  {pagedUsers.map((u) => (
                     <tr key={u.id} className="hover:bg-gray-50">
                       <td className="py-3 px-4 font-semibold text-gray-900">
                         {u.nama}
@@ -160,23 +194,25 @@ export function TabelPenggunaLogNotif({
                             <KeyRound className="w-3.5 h-3.5" />
                             <span>Reset Sandi</span>
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => onToggleUserStatus(u)}
-                          >
-                            {u.status === "aktif" ? (
-                              <>
-                                <UserX className="w-3.5 h-3.5 text-red-600" />
-                                <span>Nonaktifkan</span>
-                              </>
-                            ) : (
-                              <>
-                                <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                <span>Aktifkan</span>
-                              </>
-                            )}
-                          </Button>
+                          {u.role !== "admin" && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => onToggleUserStatus(u)}
+                            >
+                              {u.status === "aktif" ? (
+                                <>
+                                  <UserX className="w-3.5 h-3.5 text-red-600" />
+                                  <span>Nonaktifkan</span>
+                                </>
+                              ) : (
+                                <>
+                                  <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>Aktifkan</span>
+                                </>
+                              )}
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -184,6 +220,15 @@ export function TabelPenggunaLogNotif({
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              currentPage={userPage}
+              totalItems={users.length}
+              pageSize={userPageSize}
+              onPageChange={setUserPage}
+              onPageSizeChange={setUserPageSize}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="akun"
+            />
           </CardContent>
         </Card>
       )}
@@ -191,81 +236,112 @@ export function TabelPenggunaLogNotif({
       {activeTab === "log" && (
         <Card>
           <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <CardTitle>Log Aktivitas</CardTitle>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_180px_180px] gap-2.5 w-full lg:flex-1">
+              <SearchField
+                placeholder="Cari pengguna, modul, atau aktivitas..."
+                value={logSearch}
+                onChange={(e) => setLogSearch(e.target.value)}
+                className="w-full sm:col-span-2 lg:col-span-1"
+              />
+              <CustomSelect
+                value={logRoleFilter}
+                onChange={(e) => setLogRoleFilter(e.target.value)}
+                aria-label="Saring peran pengguna"
+                className="w-full"
+              >
+                <option value="SEMUA">Semua Peran</option>
+                <option value="admin">Pemilik / Admin</option>
+                <option value="kasir">Pegawai Toko (Kasir)</option>
+                <option value="pengirim">Pengirim Lapangan</option>
+              </CustomSelect>
               <CustomSelect
                 value={filterModul}
                 onChange={(e) => setFilterModul(e.target.value)}
                 aria-label="Filter modul log"
-                className="w-48"
+                className="w-full"
               >
                 {modulList.map((m) => (
                   <option key={m} value={m}>
-                    Modul: {m}
+                    {m === "SEMUA" ? "Semua Modul" : m}
                   </option>
                 ))}
               </CustomSelect>
             </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={onDownloadLogsCSV}
-            >
-              <Download className="w-4 h-4" />
-              <span>Unduh CSV</span>
-            </Button>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-gray-200 bg-gray-50 font-semibold text-gray-500">
+                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] font-semibold text-[#64748B]">
                     <th className="py-3 px-4">Waktu</th>
                     <th className="py-3 px-4">Pengguna</th>
+                    <th className="py-3 px-4">Peran</th>
                     <th className="py-3 px-4">Modul</th>
                     <th className="py-3 px-4">Aktivitas</th>
-                    <th className="py-3 px-4">Data</th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {logs
-                    .filter(
-                      (l) => filterModul === "SEMUA" || l.modul === filterModul
-                    )
-                    .map((l) => (
-                      <tr key={l.id} className="hover:bg-gray-50">
-                        <td className="py-2.5 px-4 text-gray-500 whitespace-nowrap">
+                <tbody className="divide-y divide-[#E2E8F0]">
+                  {pagedLogs.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="py-8 text-center text-sm text-[#64748B]"
+                      >
+                        Tidak ada catatan aktivitas yang cocok dengan saringan
+                        ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    pagedLogs.map((l) => (
+                      <tr key={l.id} className="hover:bg-[#F8FAFC]">
+                        <td className="py-2.5 px-4 text-[#64748B] whitespace-nowrap">
                           {new Date(l.waktu).toLocaleString("id-ID")}
                         </td>
-                        <td className="py-2.5 px-4 font-medium text-gray-900">
+                        <td className="py-2.5 px-4 font-medium text-[#1E293B]">
                           {l.pengguna?.nama || "Sistem"}
                         </td>
                         <td className="py-2.5 px-4">
-                          <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-semibold">
+                          <span className="px-2 py-0.5 bg-[#F1F5F9] text-[#334155] rounded font-semibold uppercase">
+                            {l.pengguna?.role || "sistem"}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span className="px-2 py-0.5 bg-[#EFF6FF] text-[#1D4ED8] rounded font-semibold">
                             {l.modul}
                           </span>
                         </td>
-                        <td className="py-2.5 px-4 text-gray-800">
+                        <td className="py-2.5 px-4 text-[#1E293B]">
                           {l.aktivitas}
                         </td>
-                        <td className="py-2.5 px-4">
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
                           {l.data_sebelum || l.data_sesudah ? (
-                            <button
-                              type="button"
+                            <Button
+                              size="sm"
+                              variant="outline"
                               onClick={() => setDetailLog(l)}
-                              className="min-h-9 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#EFF6FF] text-[#1D4ED8] hover:bg-blue-100 cursor-pointer"
                             >
-                              Lihat Sebelum & Sesudah
-                            </button>
+                              Rincian Perubahan
+                            </Button>
                           ) : (
-                            <span className="text-gray-600">-</span>
+                            <span className="text-[#64748B]">-</span>
                           )}
                         </td>
                       </tr>
-                    ))}
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              currentPage={logPage}
+              totalItems={filteredLogs.length}
+              pageSize={logPageSize}
+              onPageChange={setLogPage}
+              onPageSizeChange={setLogPageSize}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="catatan aktivitas"
+            />
           </CardContent>
         </Card>
       )}

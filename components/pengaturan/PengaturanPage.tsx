@@ -1,8 +1,10 @@
 "use client";
 
+import { useCallback } from "react";
 import { PageHeader } from "@/components/ui/page-header";
-import { ResponsiveTabs } from "@/components/ui";
-import { Users, Shield, Bell, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui";
+import { TabParamSync } from "@/components/ui/tab-param-sync";
+import { CheckCircle2, Plus, Download } from "lucide-react";
 import { usePengaturan } from "./use-pengaturan";
 import { TabelPenggunaLogNotif } from "./komponen/TabelPenggunaLogNotif";
 
@@ -30,37 +32,42 @@ export function PengaturanPage() {
     handleTriggerCronNotif,
   } = usePengaturan();
 
+  const handleTabFromUrl = useCallback(
+    (tab: string) => {
+      setActiveTab(tab as "pengguna" | "log" | "notifikasi");
+    },
+    [setActiveTab]
+  );
+
+  const pageTitle =
+    activeTab === "log"
+      ? "Catatan Aktivitas"
+      : activeTab === "notifikasi"
+        ? "Riwayat Notifikasi"
+        : "Pengguna & Hak Akses";
+
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        crumbs={[
-          { label: "Laporan & Sistem" },
-          { label: "Pengguna & Aktivitas" },
-        ]}
-        title="Pengguna, Hak Akses & Log Aktivitas"
+      <TabParamSync
+        allowedTabs={["pengguna", "log", "notifikasi"]}
+        onTab={handleTabFromUrl}
       />
-
-      <ResponsiveTabs
-        value={activeTab}
-        onChange={(v) => setActiveTab(v)}
-        aria-label="Pilih tab pengguna dan log aktivitas"
-        options={[
-          {
-            id: "pengguna",
-            label: `Pengguna & Hak Akses (${users.length})`,
-            icon: Users,
-          },
-          {
-            id: "log",
-            label: `Log Aktivitas (${logs.length})`,
-            icon: Shield,
-          },
-          {
-            id: "notifikasi",
-            label: `Riwayat Notifikasi (${notifs.length})`,
-            icon: Bell,
-          },
-        ]}
+      <PageHeader
+        crumbs={[{ label: "Pengawasan & Sistem" }, { label: pageTitle }]}
+        title={pageTitle}
+        actions={
+          activeTab === "pengguna" ? (
+            <Button onClick={() => setShowUserModal(true)}>
+              <Plus className="w-4 h-4" />
+              <span>Tambah Akun</span>
+            </Button>
+          ) : activeTab === "log" ? (
+            <Button onClick={handleDownloadLogsCSV}>
+              <Download className="w-4 h-4" />
+              <span>Ekspor Catatan ke Excel</span>
+            </Button>
+          ) : undefined
+        }
       />
 
       {message && (

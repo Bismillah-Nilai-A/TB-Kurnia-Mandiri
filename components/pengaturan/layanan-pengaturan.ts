@@ -4,6 +4,7 @@ import {
   usernameToSyntheticEmail,
 } from "@/lib/supabase";
 import type { Database, Role, StatusAkun } from "@/lib/types";
+import { triggerXlsxDownload } from "@/lib/excel-export";
 
 export type UserRow = Database["public"]["Tables"]["pengguna"]["Row"];
 export type PenggunaRow = UserRow;
@@ -241,24 +242,20 @@ export async function ubahStatusPenggunaSupabase(
 export function unduhCsvLogAktivitas(logs: LogRow[]) {
   const headers = ["Waktu", "Pengguna", "Peran", "Modul", "Aktivitas"];
   const rows = logs.map((l) => [
-    new Date(l.waktu).toLocaleString("id-ID"),
+    new Date(l.waktu).toISOString().slice(0, 16).replace("T", " "),
     l.pengguna?.nama || "Sistem",
     l.pengguna?.role || "-",
     l.modul,
     l.aktivitas,
   ]);
-  const csv =
-    "\uFEFF" +
-    [headers.join(";")]
-      .concat(rows.map((r) => r.map((c) => `"${c}"`).join(";")))
-      .join("\r\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `Log_Aktivitas_CV_Kurnia_Mandiri.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  triggerXlsxDownload({
+    filename: "Log_Aktivitas_CV_Kurnia_Mandiri",
+    sheetName: "Catatan Aktivitas",
+    title: "CV Kurnia Mandiri - Catatan Aktivitas Sistem",
+    subtitle: `Diunduh: ${new Date().toLocaleDateString("id-ID")} | Total: ${rows.length} catatan`,
+    headers,
+    rows,
+  });
 }
 
 export async function picuCronNotifikasiApi() {
