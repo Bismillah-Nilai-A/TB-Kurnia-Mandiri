@@ -5,11 +5,16 @@ import {
   type BarangRow,
   type MutasiJoined,
   type RestokJoined,
+  type PesananPembelianAdminRow,
   type PemasokRow,
   type TagihanPemasokRow,
   type FormBarangState,
   type FormMutasiState,
   type FormRestokState,
+  type CreatePesananMultiInput,
+  type TerimaPesananInput,
+  type ReturPesananInput,
+  type BarangKeluarMultiInput,
   INITIAL_KATALOG,
   INITIAL_MUTASI,
   INITIAL_RESTOK,
@@ -22,6 +27,11 @@ import {
   simpanRestokKeDatabase,
   ubahStatusRestokDiDatabase,
   catatPembayaranPemasokKeDatabase,
+  buatPesananPembelianMultiDB,
+  terimaPesananBarangDB,
+  returBarangPesananDB,
+  simpanBarangKeluarMultiDB,
+  ubahBatasStokMinimumDB,
 } from "./layanan-barang";
 import { downloadExcelCSV } from "../laporan/layanan-laporan";
 
@@ -35,6 +45,9 @@ export function useBarang() {
   const [items, setItems] = useState<BarangRow[]>(INITIAL_KATALOG);
   const [mutasiList, setMutasiList] = useState<MutasiJoined[]>(INITIAL_MUTASI);
   const [restokList, setRestokList] = useState<RestokJoined[]>(INITIAL_RESTOK);
+  const [pesananList, setPesananList] = useState<PesananPembelianAdminRow[]>(
+    []
+  );
   const [pemasokList, setPemasokList] =
     useState<PemasokRow[]>(INITIAL_PEMASOK);
   const [tagihanPemasokList, setTagihanPemasokList] = useState<
@@ -95,6 +108,7 @@ export function useBarang() {
       setItems(data.items);
       setMutasiList(data.mutasiList);
       setRestokList(data.restokList);
+      setPesananList(data.pesananList);
       setPemasokList(data.pemasokList);
       setTagihanPemasokList(data.tagihanPemasokList);
     } catch (err) {
@@ -247,18 +261,120 @@ export function useBarang() {
   const handleBayarTagihanPemasok = async (
     tagihan: TagihanPemasokRow,
     nominal: number,
-    keterangan: string
+    keterangan: string,
+    pembayaranId?: string,
+    tanggalBayar?: string
   ) => {
     setSubmitting(true);
     setError(null);
     try {
-      await catatPembayaranPemasokKeDatabase(tagihan, nominal, keterangan);
+      await catatPembayaranPemasokKeDatabase(
+        tagihan,
+        nominal,
+        keterangan,
+        pembayaranId,
+        tanggalBayar
+      );
       await fetchAllData();
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "Gagal mencatat pembayaran tagihan pemasok"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreatePesananMulti = async (input: CreatePesananMultiInput) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await buatPesananPembelianMultiDB(input, items);
+      await fetchAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menyimpan pesanan pembelian"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTerimaPesanan = async (
+    input: Omit<TerimaPesananInput, "items">
+  ) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await terimaPesananBarangDB({ ...input, items });
+      await fetchAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal mencatat penerimaan pesanan"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReturPesanan = async (
+    input: Omit<ReturPesananInput, "items">
+  ) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await returBarangPesananDB({ ...input, items });
+      await fetchAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal menyimpan retur pesanan"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveBarangKeluarMulti = async (input: BarangKeluarMultiInput) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await simpanBarangKeluarMultiDB(input, items);
+      await fetchAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal mencatat pengeluaran barang"
+      );
+      throw err;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUbahBatasStok = async (barang: BarangRow, stokMinimum: number) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await ubahBatasStokMinimumDB(barang, stokMinimum);
+      await fetchAllData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Gagal memperbarui batas stok minimum"
       );
       throw err;
     } finally {
@@ -287,7 +403,15 @@ export function useBarang() {
       Number(b.harga_modal || b.harga_beli || 0),
       Number(b.harga || 0),
     ]);
-    downloadExcelCSV("Stok_Barang_CV_Kurnia_Mandiri", headers, rows);
+    downloadExcelCSV("Stok_Barang_CV_Kurnia_Mandiri", headers, rows, {
+      sheetName: "Stok Barang",
+      title: "CV Kurnia Mandiri - Stok Barang Tersaring",
+      subtitle: `Diunduh: ${new Date().toLocaleDateString("id-ID")} | Total: ${rows.length} barang`,
+      summary: {
+        label: "TOTAL STOK",
+        sumColumnIndices: [4],
+      },
+    });
   };
 
   const totalNilaiStokJual = filtered.reduce(
@@ -317,6 +441,7 @@ export function useBarang() {
     items,
     mutasiList,
     restokList,
+    pesananList,
     pemasokList,
     tagihanPemasokList,
     loading,
@@ -353,6 +478,11 @@ export function useBarang() {
     handleSaveRestok,
     handleUbahStatusRestok,
     handleBayarTagihanPemasok,
+    handleCreatePesananMulti,
+    handleTerimaPesanan,
+    handleReturPesanan,
+    handleSaveBarangKeluarMulti,
+    handleUbahBatasStok,
     handleExportStokCSV,
   };
 }

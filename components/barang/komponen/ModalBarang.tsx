@@ -7,8 +7,8 @@ import {
   type FormBarangState,
   type FormMutasiState,
   type FormRestokState,
-  renderCode128SVG,
 } from "../layanan-barang";
+import { BarcodeGraphic } from "./KasirBatasStokDanBarcode";
 
 interface ModalBarangProps {
   items: BarangRow[];
@@ -543,19 +543,11 @@ export function ModalBarang({
               </p>
               {/* Visualisasi Garis Barcode */}
               <div className="my-2 px-3 py-2 bg-white border border-gray-200 rounded flex flex-col items-center">
-                <div className="flex items-center justify-center gap-[2px] h-12">
-                  {renderCode128SVG(
-                    barcodeItem.barcode || barcodeItem.kode_barang
-                  ).map((seg) => (
-                    <span
-                      key={seg.key}
-                      className={`${
-                        seg.color === "black" ? "bg-black" : "bg-white"
-                      } h-full inline-block`}
-                      style={{ width: `${seg.width}px` }}
-                    />
-                  ))}
-                </div>
+                <BarcodeGraphic
+                  value={barcodeItem.barcode || barcodeItem.kode_barang}
+                  height={48}
+                  barScale={2}
+                />
                 <span className="font-mono text-xs tracking-widest text-gray-800 mt-1">
                   {barcodeItem.barcode || barcodeItem.kode_barang}
                 </span>
