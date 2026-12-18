@@ -44,14 +44,6 @@ export async function prosesLoginPengguna(
   }
 
   const syntheticEmail = usernameToSyntheticEmail(user.username);
-  try {
-    await supabase.auth.signInWithPassword({
-      email: syntheticEmail,
-      password,
-    });
-  } catch {
-    // Lanjutkan dengan sesi aplikasi
-  }
 
   const sessionUser = {
     id: String(user.id_pengguna || user.id),
@@ -65,7 +57,7 @@ export async function prosesLoginPengguna(
 
   await logAktivitas({
     modul: "Autentikasi",
-    aktivitas: `Login berhasil sebagai ${user.nama} (${user.role})`.slice(0, 50),
+    aktivitas: `Login ${user.nama} (${user.role})`.slice(0, 95),
     penggunaId: String(user.id_pengguna || user.id),
     dataSesudah: { username: user.username, role: user.role },
   });
