@@ -16,11 +16,11 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
       <div className="min-w-0">
         {crumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="mb-1">
-            <ol className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-[#64748B]">
+            <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#64748B]">
               {crumbs.map((c, i) => {
                 const isLast = i === crumbs.length - 1;
                 return (

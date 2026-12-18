@@ -15,6 +15,7 @@ import {
   CheckCheck,
 } from "lucide-react";
 import type { POSUser } from "@/lib/supabase";
+import type { Role } from "@/lib/db";
 import {
   ROLE_LABEL,
   initials,
@@ -58,6 +59,7 @@ interface HeaderUtamaProps {
   onSelectTextSize: (size: "kecil" | "sedang" | "besar") => void;
   onMarkNotifRead: (id: string) => void;
   onMarkAllNotifsRead: () => void;
+  onSwitchRole?: (role: Role) => void;
   onLogout: () => void;
   isVisible: (href: string) => boolean;
 }
@@ -85,6 +87,7 @@ export function HeaderUtama({
   onSelectTextSize,
   onMarkNotifRead,
   onMarkAllNotifsRead,
+  onSwitchRole,
   onLogout,
   isVisible,
 }: HeaderUtamaProps) {
@@ -115,22 +118,28 @@ export function HeaderUtama({
         <div ref={searchContainerRef} className="relative flex-1 hidden sm:block">
           <form
             onSubmit={onSearchSubmit}
-            className={`flex items-center h-10 px-3.5 rounded-lg border transition-all duration-150 ${
+            className={`flex items-center gap-2 h-10 px-3 rounded-lg border transition-all duration-150 ${
               skinMode === "dark"
                 ? searchFocused
                   ? "border-[#60A5FA] bg-[#0F172A] shadow-xs"
                   : "border-[#334155] bg-[#0F172A] hover:bg-[#1E293B] hover:border-[#475569]"
                 : searchFocused
                   ? "border-[#2563EB] bg-white shadow-xs"
-                  : "border-transparent bg-[#F1F5F9] hover:bg-[#E2E8F0]/70 hover:border-[#CBD5E1]"
+                  : "border-[#CBD5E1] bg-white hover:border-[#94A3B8]"
             }`}
           >
+            <Search
+              className={`h-4 w-4 shrink-0 transition-colors ${
+                searchFocused ? "text-[#2563EB]" : "text-[#64748B]"
+              }`}
+              aria-hidden="true"
+            />
             <input
               type="text"
               value={headerSearch}
               onChange={(e) => onChangeSearch(e.target.value)}
               onFocus={() => onFocusSearch(true)}
-              placeholder="Cari halaman, barang (A001), atau nota..."
+              placeholder="Cari halaman, barang (A001), atau nomor nota..."
               aria-label="Cari halaman, barang, atau nota"
               style={
                 skinMode === "dark"
@@ -143,7 +152,7 @@ export function HeaderUtama({
                   : "text-[#1E293B] placeholder:text-[#64748B]"
               }`}
             />
-            {headerSearch ? (
+            {headerSearch && (
               <button
                 type="button"
                 aria-label="Bersihkan pencarian"
@@ -152,13 +161,6 @@ export function HeaderUtama({
               >
                 <X className="h-3.5 w-3.5" />
               </button>
-            ) : (
-              <Search
-                className={`h-4 w-4 shrink-0 transition-colors ${
-                  searchFocused ? "text-[#2563EB]" : "text-[#64748B]"
-                }`}
-                aria-hidden="true"
-              />
             )}
           </form>
 
@@ -459,6 +461,31 @@ export function HeaderUtama({
                     </p>
                   </div>
                 </div>
+
+                {onSwitchRole && (
+                  <div className="flex flex-col gap-1.5 pb-2 border-b border-[#F1F5F9]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                      Peran Aktif
+                    </span>
+                    <div className="grid grid-cols-3 rounded-lg p-1 bg-[#F1F5F9]">
+                      {(["admin", "kasir", "pengirim"] as Role[]).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => onSwitchRole(r)}
+                          aria-pressed={user.role === r}
+                          className={`min-h-8 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                            user.role === r
+                              ? "bg-[#2563EB] text-white shadow-xs"
+                              : "text-[#64748B] hover:text-[#1E293B]"
+                          }`}
+                        >
+                          {ROLE_LABEL[r]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {isVisible("/pengaturan") && (
                   <Link

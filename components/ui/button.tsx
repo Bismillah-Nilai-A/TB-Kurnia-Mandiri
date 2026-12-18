@@ -21,7 +21,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const base =
-      "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-base font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
+      "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50";
     // Satu tombol utama biru per layar; sisanya garis tepi atau polos.
     const variants = {
       default: "bg-[#2563EB] text-white hover:bg-[#1D4ED8] active:bg-[#1E40AF]",
@@ -32,10 +32,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       secondary: "bg-[#F1F5F9] text-[#1E293B] hover:bg-[#E2E8F0]",
     };
     const sizes = {
-      default: "h-11 px-4",
-      sm: "h-10 px-3",
-      lg: "h-12 px-6",
-      icon: "h-10 w-10",
+      default: "h-10 px-4",
+      sm: "h-9 px-3 text-xs",
+      lg: "h-11 px-5",
+      icon: "h-9 w-9",
     };
 
     if (asChild && React.isValidElement(children)) {

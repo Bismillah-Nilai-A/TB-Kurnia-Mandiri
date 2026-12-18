@@ -2,7 +2,11 @@ import {
   LayoutDashboard,
   Package,
   Receipt,
-  FileBarChart,
+  PackageCheck,
+  Banknote,
+  Settings,
+  Truck,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -15,12 +19,14 @@ import type { Role } from "@/lib/db";
 export interface SubMenuItem {
   href: string;
   label: string;
+  roles?: Role[];
   labelByRole?: Partial<Record<Role, string>>;
 }
 
 export interface NavDropdownItem {
   id: string;
   label: string;
+  roles?: Role[];
   labelByRole?: Partial<Record<Role, string>>;
   icon: LucideIcon;
   href?: string;
@@ -29,6 +35,7 @@ export interface NavDropdownItem {
 
 export interface NavGroup {
   label: string;
+  roles?: Role[];
   items: NavDropdownItem[];
 }
 
@@ -60,78 +67,200 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "Menu Operasional",
+    label: "Pemantauan Toko",
+    roles: ["admin"],
     items: [
       {
-        id: "penjualan",
-        label: "Penjualan",
-        labelByRole: {
-          admin: "Penjualan & Pengiriman",
-          kasir: "Penjualan & Pelanggan",
-          pengirim: "Operasional Lapangan",
-        },
+        id: "grup-admin-pantau",
+        label: "Stok, Penjualan & Pesanan",
+        roles: ["admin"],
+        icon: Package,
+        children: [
+          { href: "/barang", label: "Stok Barang", roles: ["admin"] },
+          { href: "/transaksi", label: "Riwayat Transaksi", roles: ["admin"] },
+          {
+            href: "/barang?tab=restok",
+            label: "Laporan Pesanan",
+            roles: ["admin"],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Keuangan & Persetujuan",
+    roles: ["admin"],
+    items: [
+      {
+        id: "grup-admin-keuangan",
+        label: "Hutang & Piutang",
+        roles: ["admin"],
+        icon: Banknote,
+        children: [
+          {
+            href: "/barang?tab=hutang",
+            label: "Hutang Pemasok",
+            roles: ["admin"],
+          },
+          { href: "/piutang", label: "Piutang Pelanggan", roles: ["admin"] },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Pengawasan & Sistem",
+    roles: ["admin"],
+    items: [
+      {
+        id: "grup-admin-sistem",
+        label: "Kendala, Audit & Akun",
+        roles: ["admin"],
+        icon: Settings,
+        children: [
+          {
+            href: "/pengiriman",
+            label: "Kendala Pengiriman",
+            roles: ["admin"],
+          },
+          {
+            href: "/pengaturan?tab=log",
+            label: "Catatan Aktivitas",
+            roles: ["admin"],
+          },
+          {
+            href: "/pengaturan?tab=pengguna",
+            label: "Pengguna & Hak Akses",
+            roles: ["admin"],
+          },
+          { href: "/laporan", label: "Laporan & Rekap", roles: ["admin"] },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Penjualan & Kasir",
+    roles: ["kasir"],
+    items: [
+      {
+        id: "grup-kasir-penjualan",
+        label: "Kasir & Transaksi",
+        roles: ["kasir"],
         icon: Receipt,
         children: [
           {
             href: "/transaksi",
-            label: "Transaksi Kasir",
-            labelByRole: {
-              admin: "Riwayat Transaksi",
-              kasir: "Kasir & Penukaran",
-            },
+            label: "Transaksi Penjualan",
+            roles: ["kasir"],
           },
           {
-            href: "/piutang",
-            label: "Piutang & Pelanggan",
-            labelByRole: {
-              admin: "Piutang & Kasbon",
-              kasir: "Pelanggan & Piutang",
-            },
+            href: "/transaksi?mode=riwayat",
+            label: "Riwayat Transaksi",
+            roles: ["kasir"],
           },
           {
-            href: "/pengiriman",
-            label: "Pengiriman",
-            labelByRole: {
-              admin: "Kendala Pengiriman",
-              kasir: "Penugasan Pengiriman",
-              pengirim: "Tugas & Riwayat Kirim",
-            },
+            href: "/transaksi?mode=penukaran",
+            label: "Penukaran Barang",
+            roles: ["kasir"],
           },
         ],
       },
       {
-        id: "persediaan",
-        label: "Persediaan",
-        labelByRole: {
-          admin: "Stok & Pemasok",
-          kasir: "Persediaan & PO",
-        },
-        icon: Package,
+        id: "grup-kasir-pelanggan",
+        label: "Pelanggan & Piutang",
+        roles: ["kasir"],
+        icon: Users,
         children: [
+          {
+            href: "/piutang?tab=pelanggan",
+            label: "Data Pelanggan",
+            roles: ["kasir"],
+          },
+          {
+            href: "/piutang?tab=tagihan",
+            label: "Pembayaran & Piutang",
+            roles: ["kasir"],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Persediaan & Pembelian",
+    roles: ["kasir"],
+    items: [
+      {
+        id: "grup-kasir-gudang",
+        label: "Pesanan & Gudang",
+        roles: ["kasir"],
+        icon: PackageCheck,
+        children: [
+          {
+            href: "/barang?tab=restok",
+            label: "Pesanan Pembelian",
+            roles: ["kasir"],
+          },
+          {
+            href: "/barang?tab=mutasi",
+            label: "Barang Keluar",
+            roles: ["kasir"],
+          },
           {
             href: "/barang",
             label: "Barang & Stok",
-            labelByRole: {
-              admin: "Stok & Hutang Pemasok",
-              kasir: "Barang, Stok & PO",
-            },
+            roles: ["kasir"],
           },
         ],
       },
+    ],
+  },
+  {
+    label: "Koordinasi Kirim",
+    roles: ["kasir"],
+    items: [
       {
-        id: "laporan-sistem",
-        label: "Laporan & Sistem",
-        icon: FileBarChart,
+        id: "grup-kasir-kirim",
+        label: "Penugasan Armada",
+        roles: ["kasir"],
+        icon: Truck,
         children: [
           {
-            href: "/laporan",
-            label: "Laporan",
-            labelByRole: { admin: "Laporan & Rekap" },
+            href: "/pengiriman",
+            label: "Penugasan Pengiriman",
+            roles: ["kasir"],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Operasional Lapangan",
+    roles: ["pengirim"],
+    items: [
+      {
+        id: "grup-pengirim-tugas",
+        label: "Pengiriman Barang",
+        roles: ["pengirim"],
+        icon: Truck,
+        children: [
+          {
+            href: "/pengiriman",
+            label: "Daftar Penugasan Pengiriman",
+            roles: ["pengirim"],
           },
           {
-            href: "/pengaturan",
-            label: "Pengaturan",
-            labelByRole: { admin: "Pengguna & Aktivitas" },
+            href: "/pengiriman?tab=proses",
+            label: "Proses Pengiriman Barang",
+            roles: ["pengirim"],
+          },
+          {
+            href: "/pengiriman?tab=kendala",
+            label: "Laporan Kendala Pengiriman",
+            roles: ["pengirim"],
+          },
+          {
+            href: "/pengiriman?tab=riwayat",
+            label: "Riwayat Pengiriman",
+            roles: ["pengirim"],
           },
         ],
       },
@@ -192,9 +321,9 @@ export const PAGE_SEARCH_ENTRIES: SearchEntry[] = [
 ];
 
 export const ROLE_LABEL: Record<string, string> = {
-  admin: "Pemilik",
-  kasir: "Kasir",
-  pengirim: "Pengirim",
+  admin: "Pemilik / Admin",
+  kasir: "Pegawai Toko (Kasir)",
+  pengirim: "Karyawan Lapangan (Pengirim)",
 };
 
 function mapPenggunaRow(row: {

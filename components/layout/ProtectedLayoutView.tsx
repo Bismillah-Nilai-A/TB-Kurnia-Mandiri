@@ -41,10 +41,31 @@ export default function ProtectedLayoutView({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [openGroups, setOpenGroups] = useState<Set<string>>(
-    () => new Set(["Utama", "Menu Operasional"])
+    () =>
+      new Set([
+        "Utama",
+        "Pemantauan Toko",
+        "Keuangan & Persetujuan",
+        "Pengawasan & Sistem",
+        "Penjualan & Kasir",
+        "Persediaan & Pembelian",
+        "Koordinasi Kirim",
+        "Operasional Lapangan",
+      ])
   );
   const [openSubMenus, setOpenSubMenus] = useState<Set<string>>(
-    () => new Set(["penjualan", "persediaan", "laporan-sistem"])
+    () =>
+      new Set([
+        "grup-admin-pantau",
+        "grup-admin-keuangan",
+        "grup-admin-sistem",
+        "grup-kasir-penjualan",
+        "grup-kasir-pelanggan",
+        "grup-kasir-gudang",
+        "grup-kasir-kirim",
+        "grup-pengirim-tugas",
+        "penjualan",
+      ])
   );
   const [footerMenuOpen, setFooterMenuOpen] = useState(false);
 
@@ -332,8 +353,12 @@ export default function ProtectedLayoutView({
     ? ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS.admin
     : [];
 
-  const isVisible = (href: string) =>
-    allowedRoutes.some((r) => href === r || href.startsWith(r + "/"));
+  const isVisible = (href: string) => {
+    const cleanHref = href.split("?")[0];
+    return allowedRoutes.some(
+      (r) => cleanHref === r || cleanHref.startsWith(r + "/")
+    );
+  };
 
   const effectiveSidebarSkin =
     skinMode === "dark" && sidebarSkin === "default" ? "dark" : sidebarSkin;
@@ -441,6 +466,7 @@ export default function ProtectedLayoutView({
           onSelectTextSize={handleSelectTextSize}
           onMarkNotifRead={handleMarkNotifRead}
           onMarkAllNotifsRead={handleMarkAllNotifsRead}
+          onSwitchRole={handleSwitchRole}
           onLogout={handleLogout}
           isVisible={isVisible}
         />
