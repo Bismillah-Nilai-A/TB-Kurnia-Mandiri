@@ -59,6 +59,15 @@ Folder ini (`dokumentasi-sistem/`) berisi dokumentasi teknis arsitektur kode, st
 14. [**14 - Revisi Skema Database Sesuai Class Diagram, Use Case & Activity Diagram Terbaru (Penghapusan Field Double)**](./14-revisi-database-class-diagram-terbaru.md)
     - Dokumentasi pembersihan seluruh kolom ganda (*duplicate fields*) pada `barang`, `rencana_restok`, `detail_transaksi`, `mutasi_barang`, `detail_mutasi_barang`, dan `pengiriman`, penghapusan tabel usang (`stok`, `pengaturan_sistem`), serta penambahan tabel baru sesuai Class Diagram (`satuan_barang`, `pemasok`, `tagihan_pemasok`, `pembayaran_pemasok`, `penukaran`, `detail_penukaran`).
 
+15. [**15 - Penyelarasan Skema Database, Diagram & Alur 3 Peran Terbaru**](./15-penyelarasan-skema-dan-alur-3-peran.md)
+    - Dokumentasi pembaruan `prisma/schema.prisma`, `supabase_schema.sql`, dan `lib/types.ts` sesuai `CV Kurnia Mandiri.drawio` (mengganti `rencana_restok` dan `tagihan_pemasok` dengan `pesanan_pembelian` dan `detail_pesanan`, memperbarui `pembayaran_pemasok`, `mutasi_barang`, `detail_mutasi_barang`, `pengiriman`, `kasbon`, dan `notifikasi`), penyelarasan alur & hak akses 3 peran (`admin`, `kasir`, `pengirim`), penghapusan `FormSistemGateway.tsx` dan 3 `.png` struktur navigasi lama, penambahan `app/icon.svg`, serta `suppressHydrationWarning` di `app/layout.tsx`.
+
+16. [**16 - Implementasi Wireframe Bagian Admin (Pemilik) & Kasir**](./16-implementasi-wireframe-admin-dan-kasir.md)
+    - Dokumentasi penyelarasan skala tipografi dan ukuran komponen (`5 / hal`, tinggi kontrol `h-9`/`h-10`, badge kompak), pembaruan `SidebarUtama` dan `HeaderUtama` (dropdown profil ganti peran, warna biru `DESIGN.md`), serta penuntasan seluruh modul **Admin (Pemilik)** dan **Kasir** (Dashboard, Katalog/PO/Hutang/Mutasi Barang, POS/Penukaran/Riwayat Transaksi, Piutang/Persetujuan Kasbon/Riwayat Pelanggan, Pengiriman/Kendala, serta Log Aktivitas & Pengguna) agar selaras dengan `wireframe/index.html`.
+
+17. [**17 - Implementasi Wireframe Peran Pengirim & Responsivitas Mobile**](./17-implementasi-wireframe-pengirim-dan-mobile.md)
+    - Dokumentasi penyelarasan penuh peran **Karyawan Lapangan (Pengirim)**: 4 submenu sidebar (`Daftar Penugasan`, `Proses Pengiriman`, `Laporan Kendala`, `Riwayat Pengiriman`), Dashboard Pengirim (4 kartu KPI netral + aksi cepat), sub-halaman `Detail Penugasan`, `Form Laporan Kendala`, dan `Detail & Bukti Penerimaan`, dukungan kamera/galeri HP serta tata letak kartu responsif (`md:hidden`) untuk penggunaan langsung di perangkat mobile / handphone.
+
 ## Batasan Logika Bisnis yang Dijaga 100%
 
 Seluruh pembaruan arsitektur modular dan desain antarmuka menjaga 100% keutuhan:
