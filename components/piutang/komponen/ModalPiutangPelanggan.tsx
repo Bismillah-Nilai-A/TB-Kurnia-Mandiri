@@ -326,8 +326,8 @@ export function ModalPiutangPelanggan({
       {/* MODAL CETAK BUKTI PEMBAYARAN PIUTANG (BYR-05) */}
       {kwitansiBayar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:bg-white print:p-0">
-          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl flex flex-col gap-4 print:shadow-none">
-            <div className="font-mono text-xs border border-dashed border-gray-400 p-4 rounded flex flex-col gap-2">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl flex flex-col gap-4 print:shadow-none print:max-w-none print:w-[80mm] print:p-2">
+            <div className="font-mono text-xs border border-dashed border-gray-400 p-4 rounded flex flex-col gap-2 print:border-none print:p-0">
               <div className="text-center border-b border-dashed pb-2">
                 <p className="font-bold text-sm">CV KURNIA MANDIRI</p>
                 <p className="text-xs text-gray-500">

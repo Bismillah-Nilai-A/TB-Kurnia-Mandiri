@@ -111,6 +111,49 @@ export function usePiutang() {
     }
   };
 
+  const handleBayarPiutangLangsung = async (params: {
+    bayarModal: PiutangTransaksi;
+    nominal: number;
+    metodeBayar: "tunai" | "transfer";
+    buktiTransferRef: string;
+    cetakStruk: boolean;
+  }) => {
+    const { bayarModal: target, nominal, metodeBayar: metode, buktiTransferRef: ref, cetakStruk } =
+      params;
+    const sisaSaatIni = Number(target.sisa_tagihan);
+    if (nominal <= 0 || nominal > sisaSaatIni) {
+      setError(
+        `Nominal pembayaran harus antara Rp 1 hingga Rp ${sisaSaatIni.toLocaleString("id-ID")}.`
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      const kwitansi = await prosesPembayaranPiutangDB({
+        bayarModal: target,
+        nominal,
+        metodeBayar: metode,
+        buktiTransferRef: ref,
+      });
+      await fetchAllData();
+      if (cetakStruk) {
+        setKwitansiBayar(kwitansi);
+      } else {
+        setInfoMessage(
+          `Pembayaran piutang nota ${target.no_nota} sebesar Rp ${nominal.toLocaleString("id-ID")} berhasil disimpan.`
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal mencatat pembayaran piutang"
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   // Setujui Kasbon oleh Admin (KSB-03)
   const handleSetujuiKasbon = async (ksb: KasbonJoined) => {
     setSubmitting(true);
@@ -143,6 +186,31 @@ export function usePiutang() {
       await fetchAllData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menolak kasbon");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTolakKasbonLangsung = async (
+    ksb: KasbonJoined,
+    alasan: string
+  ): Promise<boolean> => {
+    if (!alasan.trim()) {
+      setError("Alasan penolakan wajib diisi.");
+      return false;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await tolakKasbonDB(ksb, alasan);
+      setInfoMessage(
+        `Pengajuan kasbon ${ksb.pelanggan?.nama || ""} ditolak dan alasan dikirim ke Kasir.`
+      );
+      await fetchAllData();
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menolak kasbon");
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -259,8 +327,10 @@ export function usePiutang() {
     menungguCount,
     fetchAllData,
     handleProsesPembayaranPiutang,
+    handleBayarPiutangLangsung,
     handleSetujuiKasbon,
     handleTolakKasbon,
+    handleTolakKasbonLangsung,
     handleSavePelanggan,
     handleDeletePelanggan,
     openTambahPelangganModal,

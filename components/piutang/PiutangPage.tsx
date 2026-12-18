@@ -1,24 +1,36 @@
 "use client";
 
+import { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button, ResponsiveTabs } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
+import { TabParamSync } from "@/components/ui/tab-param-sync";
 import {
   Plus,
+  ArrowLeft,
   AlertCircle,
   CheckCircle2,
   Banknote,
   Users,
   Clock,
+  ReceiptText,
 } from "lucide-react";
 import { useSessionUser } from "@/lib/use-session-user";
 import { usePiutang } from "./use-piutang";
 import { TabelTagihanPiutang } from "./komponen/TabelTagihanPiutang";
+import { KasirPembayaranPiutang } from "./komponen/KasirPembayaranPiutang";
 import { TabelDataPelanggan } from "./komponen/TabelDataPelanggan";
 import { ModalPiutangPelanggan } from "./komponen/ModalPiutangPelanggan";
+import type { PelangganRow } from "./layanan-piutang";
+
+const PIUTANG_ALLOWED_TABS = ["tagihan", "persetujuan", "pelanggan"] as const;
 
 export function PiutangPage() {
   const { role } = useSessionUser();
   const isAdmin = role === "admin";
+
+  const [selectedPiutangPelangganId, setSelectedPiutangPelangganId] = useState<
+    string | null
+  >(null);
 
   const {
     activeTab,
@@ -56,8 +68,10 @@ export function PiutangPage() {
     totalPiutangAktif,
     menungguCount,
     handleProsesPembayaranPiutang,
+    handleBayarPiutangLangsung,
     handleSetujuiKasbon,
     handleTolakKasbon,
+    handleTolakKasbonLangsung,
     handleSavePelanggan,
     handleDeletePelanggan,
     openTambahPelangganModal,
@@ -65,79 +79,130 @@ export function PiutangPage() {
     handleKirimPengingat,
   } = usePiutang();
 
+  useEffect(() => {
+    setSelectedPiutangPelangganId(null);
+  }, [activeTab]);
+
+  const selectedPiutangPelanggan: PelangganRow | null =
+    selectedPiutangPelangganId
+      ? pelangganList.find((p) => p.id === selectedPiutangPelangganId) || null
+      : null;
+
+  const handleTabFromUrl = useCallback(
+    (tab: string) => {
+      setActiveTab(tab as "tagihan" | "persetujuan" | "pelanggan");
+    },
+    [setActiveTab]
+  );
+
+  const mitraKasbonAktif = pelangganList.filter(
+    (p) => p.status_kasbon === "aktif"
+  ).length;
+
+  const kasirMeta =
+    activeTab === "pelanggan"
+      ? { label: "Data Pelanggan", title: "Data Pelanggan" }
+      : selectedPiutangPelanggan
+        ? { label: "Piutang & Sisa Tagihan", title: "Piutang & Sisa Tagihan" }
+        : { label: "Pembayaran & Piutang", title: "Pembayaran & Piutang" };
+
   return (
     <div className="flex flex-col gap-6">
+      <TabParamSync
+        allowedTabs={PIUTANG_ALLOWED_TABS}
+        defaultTab="tagihan"
+        onTab={handleTabFromUrl}
+      />
       <PageHeader
-        crumbs={[
-          { label: isAdmin ? "Penjualan & Pengiriman" : "Penjualan & Pelanggan" },
-          { label: isAdmin ? "Piutang & Kasbon" : "Pelanggan & Piutang" },
-        ]}
-        title={
-          isAdmin ? "Piutang Pelanggan & Persetujuan Kasbon" : "Pelanggan & Pembayaran Piutang"
+        crumbs={
+          isAdmin
+            ? [
+                { label: "Keuangan & Persetujuan" },
+                { label: "Piutang Pelanggan" },
+              ]
+            : selectedPiutangPelanggan && activeTab !== "pelanggan"
+              ? [
+                  { label: "Penjualan & Kasir" },
+                  { label: "Pembayaran & Piutang" },
+                  { label: "Piutang & Sisa Tagihan" },
+                ]
+              : [{ label: "Penjualan & Kasir" }, { label: kasirMeta.label }]
         }
+        title={isAdmin ? "Piutang Pelanggan" : kasirMeta.title}
         actions={
-          !isAdmin ? (
+          !isAdmin && activeTab === "pelanggan" ? (
             <Button onClick={openTambahPelangganModal}>
               <Plus className="w-4 h-4" />
               <span>Tambah Pelanggan</span>
+            </Button>
+          ) : !isAdmin && selectedPiutangPelanggan ? (
+            <Button
+              variant="outline"
+              onClick={() => setSelectedPiutangPelangganId(null)}
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Pilih Pelanggan Lain</span>
             </Button>
           ) : undefined
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
-        <div className="km-card p-5">
-          <p className="text-xs font-semibold text-gray-500">
-            Total Sisa Piutang
-          </p>
-          <p className="mt-1 text-xl font-bold text-red-600">
-            Rp {totalPiutangAktif.toLocaleString("id-ID")}
-          </p>
+      {isAdmin && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
+          <Card className="p-5 flex flex-col justify-between gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2.5">
+              <span className="text-[13px] font-medium text-[#64748B]">
+                Total Sisa Piutang
+              </span>
+              <span className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#1E293B] inline-flex items-center justify-center shrink-0">
+                <Banknote className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="text-2xl font-bold tracking-tight text-[#1E293B]">
+              Rp {totalPiutangAktif.toLocaleString("id-ID")}
+            </div>
+          </Card>
+          <Card className="p-5 flex flex-col justify-between gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2.5">
+              <span className="text-[13px] font-medium text-[#64748B]">
+                Pengajuan Kasbon Menunggu
+              </span>
+              <span className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#1E293B] inline-flex items-center justify-center shrink-0">
+                <Clock className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="text-2xl font-bold tracking-tight text-[#1E293B]">
+              {menungguCount} Pengajuan
+            </div>
+          </Card>
+          <Card className="p-5 flex flex-col justify-between gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2.5">
+              <span className="text-[13px] font-medium text-[#64748B]">
+                Nota Belum Lunas
+              </span>
+              <span className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#1E293B] inline-flex items-center justify-center shrink-0">
+                <ReceiptText className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="text-2xl font-bold tracking-tight text-[#1E293B]">
+              {tagihanList.length} Nota
+            </div>
+          </Card>
+          <Card className="p-5 flex flex-col justify-between gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2.5">
+              <span className="text-[13px] font-medium text-[#64748B]">
+                Mitra Kasbon Aktif
+              </span>
+              <span className="w-9 h-9 rounded-lg bg-[#F1F5F9] text-[#1E293B] inline-flex items-center justify-center shrink-0">
+                <Users className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </div>
+            <div className="text-2xl font-bold tracking-tight text-[#1E293B]">
+              {mitraKasbonAktif} Pelanggan
+            </div>
+          </Card>
         </div>
-        <div className="km-card p-5">
-          <p className="text-xs font-semibold text-gray-500">
-            Menunggu Persetujuan Kasbon
-          </p>
-          <p className="mt-1 text-xl font-bold text-amber-600">
-            {menungguCount} pengajuan
-          </p>
-        </div>
-        <div className="km-card p-5">
-          <p className="text-xs font-semibold text-gray-500">
-            Jumlah Pelanggan
-          </p>
-          <p className="mt-1 text-xl font-bold text-blue-600">
-            {pelangganList.length} pelanggan
-          </p>
-        </div>
-      </div>
-
-      <ResponsiveTabs
-        value={activeTab}
-        onChange={(v) => setActiveTab(v)}
-        aria-label="Pilih tab piutang dan pelanggan"
-        options={[
-          {
-            id: "tagihan",
-            label: isAdmin
-              ? `Pantau Tagihan Piutang (${tagihanList.length})`
-              : `Pembayaran Piutang (${tagihanList.length})`,
-            icon: Banknote,
-          },
-          {
-            id: "persetujuan",
-            label: isAdmin
-              ? `Persetujuan Kasbon (${menungguCount})`
-              : `Status Pengajuan Kasbon (${kasbonList.length})`,
-            icon: Clock,
-          },
-          {
-            id: "pelanggan",
-            label: `Data Pelanggan (${pelangganList.length})`,
-            icon: Users,
-          },
-        ]}
-      />
+      )}
 
       {infoMessage && (
         <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between text-sm text-emerald-800 print:hidden">
@@ -171,10 +236,10 @@ export function PiutangPage() {
         </div>
       )}
 
-      {(activeTab === "tagihan" || activeTab === "persetujuan") && (
+      {isAdmin ? (
         <TabelTagihanPiutang
           role={role}
-          activeTab={activeTab}
+          activeTab="semua"
           loading={loading}
           submitting={submitting}
           tagihanList={tagihanList}
@@ -186,14 +251,27 @@ export function PiutangPage() {
           }}
           onKirimPengingat={handleKirimPengingat}
           onSetujuiKasbon={handleSetujuiKasbon}
+          onTolakKasbonLangsung={handleTolakKasbonLangsung}
           onOpenTolakModal={(k) => {
             setTolakModal(k);
             setAlasanPenolakan("");
           }}
         />
+      ) : (
+        (activeTab === "tagihan" || activeTab === "persetujuan") && (
+          <KasirPembayaranPiutang
+            loading={loading}
+            submitting={submitting}
+            pelangganList={pelangganList}
+            tagihanList={tagihanList}
+            selectedPelanggan={selectedPiutangPelanggan}
+            onSelectPelanggan={(p) => setSelectedPiutangPelangganId(p.id)}
+            onProsesBayar={handleBayarPiutangLangsung}
+          />
+        )
       )}
 
-      {activeTab === "pelanggan" && (
+      {!isAdmin && activeTab === "pelanggan" && (
         <TabelDataPelanggan
           search={search}
           onSearchChange={setSearch}

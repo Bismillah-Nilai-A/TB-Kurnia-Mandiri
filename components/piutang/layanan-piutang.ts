@@ -31,8 +31,26 @@ export interface KasbonJoined {
   jumlah_kasbon: number;
   status: StatusKasbon;
   alasan_penolakan: string | null;
-  pelanggan?: { nama: string; batas_kasbon: number } | null;
-  transaksi?: { no_nota: string; total: number; sisa_tagihan: number; tanggal?: string } | null;
+  pelanggan?: {
+    nama: string;
+    kontak?: string | null;
+    batas_kasbon: number;
+  } | null;
+  transaksi?: {
+    no_nota: string;
+    total: number;
+    sisa_tagihan: number;
+    tanggal?: string;
+  } | null;
+}
+
+export interface RiwayatBayarPelangganRow {
+  id_pembayaran: string;
+  tanggal: string;
+  no_nota: string;
+  metode: string;
+  referensi: string;
+  nominal: number;
 }
 
 export interface KwitansiBayarState {
@@ -91,7 +109,7 @@ export async function fetchAllPiutangData(): Promise<{
       .select(
         `
         *,
-        pelanggan:pelanggan_id(nama, batas_kasbon),
+        pelanggan:pelanggan_id(nama, kontak, batas_kasbon),
         transaksi:transaksi_id(no_nota, total, sisa_tagihan, tanggal)
       `
       )
@@ -129,6 +147,39 @@ export async function fetchAllPiutangData(): Promise<{
     tagihanList,
     kasbonList,
   };
+}
+
+export async function muatRiwayatBayarPelangganDB(
+  pelangganId: string
+): Promise<RiwayatBayarPelangganRow[]> {
+  if (!pelangganId) return [];
+  const { data, error } = await supabase
+    .from("pembayaran")
+    .select(
+      `
+      id_pembayaran, tanggal, metode, nominal, bukti_transfer_url, referensi_gateway,
+      transaksi:transaksi_id!inner(no_nota, pelanggan_id)
+    `
+    )
+    .eq("transaksi.pelanggan_id", pelangganId)
+    .order("tanggal", { ascending: false })
+    .limit(20);
+
+  if (error || !data) return [];
+
+  return (data as Array<Record<string, unknown>>).map((row) => {
+    const trx = (row.transaksi as Record<string, unknown>) || null;
+    return {
+      id_pembayaran: String(row.id_pembayaran || row.id),
+      tanggal: String(row.tanggal || ""),
+      no_nota: trx?.no_nota ? String(trx.no_nota) : "-",
+      metode: String(row.metode || "tunai").toUpperCase(),
+      referensi: String(
+        row.bukti_transfer_url || row.referensi_gateway || "-"
+      ),
+      nominal: Number(row.nominal || 0),
+    };
+  });
 }
 
 export async function prosesPembayaranPiutangDB(params: {
