@@ -74,6 +74,17 @@ export function KeranjangPos({
   submitting,
   hasAnyInvalidNego,
 }: KeranjangPosProps) {
+  const selectedPelanggan =
+    pelangganList.find((p) => p.id === selectedPelangganId) || null;
+  const batasKasbon = Number(selectedPelanggan?.batas_kasbon || 0);
+  const kasbonTidakAktif =
+    !selectedPelanggan || selectedPelanggan.status_kasbon !== "aktif";
+  const kasbonMelebihiBatas = Boolean(
+    selectedPelanggan && cartTotal > batasKasbon && batasKasbon >= 0
+  );
+  const kasbonInvalid =
+    jenisPembayaran === "kasbon" &&
+    (kasbonTidakAktif || batasKasbon <= 0 || kasbonMelebihiBatas);
   return (
     <div className="lg:col-span-5 flex flex-col">
       <Card className="h-full flex flex-col">
@@ -293,11 +304,63 @@ export function KeranjangPos({
                   />
                 </div>
                 <div className="flex flex-col justify-end">
-                  <span className="text-xs text-gray-500">Uang Kembalian</span>
+                  <span className="text-xs text-[#64748B]">Uang Kembalian</span>
                   <span className="text-base font-bold text-[#16A34A]">
                     Rp {kembalian.toLocaleString("id-ID")}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {/* Info Midtrans (QRIS / Virtual Account) */}
+            {(jenisPembayaran === "qris" || jenisPembayaran === "va") && (
+              <div className="bg-[#EFF6FF] p-3 rounded-md border border-[#BFDBFE] text-xs text-[#1E293B]">
+                <p className="font-semibold text-[#1D4ED8] mb-0.5">
+                  Pembayaran Non-Tunai melalui Midtrans (
+                  {jenisPembayaran === "qris" ? "QRIS" : "Virtual Account"})
+                </p>
+                <p className="text-[#475569]">
+                  Setelah menekan tombol pembayaran, kode{" "}
+                  {jenisPembayaran === "qris"
+                    ? "QRIS"
+                    : "nomor Virtual Account"}{" "}
+                  dan status tagihan tercatat otomatis sebagai transaksi lunas.
+                </p>
+              </div>
+            )}
+
+            {/* Validasi & Info Kuota Kasbon */}
+            {jenisPembayaran === "kasbon" && (
+              <div
+                className={`p-3 rounded-md border text-xs ${
+                  kasbonInvalid
+                    ? "bg-red-50 border-red-200 text-red-800"
+                    : "bg-[#FEF3C7] border-amber-200 text-[#92400E]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 font-semibold">
+                  <span>Batas Kasbon Pelanggan</span>
+                  <span>
+                    Rp {batasKasbon.toLocaleString("id-ID")}
+                  </span>
+                </div>
+                {kasbonTidakAktif || batasKasbon <= 0 ? (
+                  <p className="mt-1">
+                    Pelanggan ini tidak memiliki akses kasbon aktif (batas
+                    Rp 0 atau dibekukan). Pilih pelanggan proyek aktif atau ubah
+                    metode pembayaran.
+                  </p>
+                ) : kasbonMelebihiBatas ? (
+                  <p className="mt-1">
+                    Total tagihan (Rp {cartTotal.toLocaleString("id-ID")})
+                    melebihi batas kasbon pelanggan.
+                  </p>
+                ) : (
+                  <p className="mt-1">
+                    Pengajuan kasbon akan diteruskan ke Pemilik untuk
+                    persetujuan sebelum transaksi piutang disahkan.
+                  </p>
+                )}
               </div>
             )}
 
@@ -335,10 +398,19 @@ export function KeranjangPos({
               <Button
                 type="submit"
                 size="lg"
-                disabled={submitting || cart.length === 0 || hasAnyInvalidNego}
+                disabled={
+                  submitting ||
+                  cart.length === 0 ||
+                  hasAnyInvalidNego ||
+                  kasbonInvalid
+                }
                 className="w-full"
               >
-                {submitting ? "Memproses..." : "Bayar & Cetak Struk"}
+                {submitting
+                  ? "Memproses..."
+                  : jenisPembayaran === "kasbon"
+                    ? "Ajukan Kasbon & Simpan Transaksi"
+                    : "Bayar & Cetak Struk"}
               </Button>
             </div>
           </form>

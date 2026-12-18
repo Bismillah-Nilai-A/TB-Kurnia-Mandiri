@@ -651,22 +651,45 @@ export async function prosesPenukaranKeDatabase({
 }
 
 export async function tolakPenukaranDiDatabase(
-  penukaran: PenukaranRow,
-  alasanPenolakan: string
+  penukaran: PenukaranRow | null,
+  alasanPenolakan: string,
+  fallbackTransaksiId?: string,
+  fallbackNoNota?: string
 ): Promise<void> {
-  const { error } = await supabase
-    .from("penukaran")
-    .update({
+  if (!alasanPenolakan.trim()) {
+    throw new Error("Alasan penolakan penukaran wajib diisi.");
+  }
+  if (penukaran?.id_penukaran) {
+    const { error } = await supabase
+      .from("penukaran")
+      .update({
+        status: "ditolak",
+        alasan_penolakan: alasanPenolakan.trim(),
+        tanggal_selesai: new Date().toISOString(),
+      })
+      .eq("id_penukaran", penukaran.id_penukaran);
+    if (error) throw error;
+  } else if (fallbackTransaksiId) {
+    const { error } = await supabase.from("penukaran").insert({
+      transaksi_id: fallbackTransaksiId,
       status: "ditolak",
+      alasan_penukaran: "Tidak memenuhi ketentuan penukaran toko",
       alasan_penolakan: alasanPenolakan.trim(),
+      selisih_harga: 0,
+      tanggal_pengajuan: new Date().toISOString(),
       tanggal_selesai: new Date().toISOString(),
-    })
-    .eq("id_penukaran", penukaran.id_penukaran);
-  if (error) throw error;
+    });
+    if (error) throw error;
+  } else {
+    throw new Error("Pilih pengajuan atau nota transaksi asal terlebih dahulu.");
+  }
 
   await logAktivitas({
     modul: "Penukaran Barang",
-    aktivitas: `Tolak penukaran nota ${penukaran.no_nota}`.slice(0, 80),
+    aktivitas: `Tolak penukaran nota ${penukaran?.no_nota || fallbackNoNota || "-"}`.slice(
+      0,
+      80
+    ),
     dataSesudah: { alasan_penolakan: alasanPenolakan.trim() },
   });
 }
