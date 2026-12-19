@@ -13,7 +13,7 @@ import {
   CustomSelect,
   TablePagination,
 } from "@/components/ui";
-import { Plus, CheckCircle2, XCircle, X } from "lucide-react";
+import { CheckCircle2, XCircle, X } from "lucide-react";
 import type {
   PenukaranRow,
   TransaksiRow,
@@ -90,15 +90,15 @@ export function TabelPenukaranBarang({
 
   return (
     <>
-      <Card className="print:hidden overflow-hidden">
+      <Card className="print:hidden">
         <CardHeader className="border-b border-[#E2E8F0] flex flex-wrap flex-row items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <CardTitle>
-              Daftar Pengajuan & Riwayat Penukaran ({filteredPenukaran.length})
+              Daftar Pengajuan &amp; Riwayat Penukaran ({filteredPenukaran.length})
             </CardTitle>
             {menungguCount > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#92400E]">
-                {menungguCount} Menunggu
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border border-dashed border-[#D97706] bg-[#FEF3C7] text-[#92400E]">
+                {menungguCount} Pengajuan dari Pengirim
               </span>
             )}
           </div>
@@ -107,17 +107,13 @@ export function TabelPenukaranBarang({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               aria-label="Filter status penukaran"
-              className="w-[170px]"
+              className="w-56"
             >
-              <option value="SEMUA">Semua Status</option>
-              <option value="menunggu">Menunggu</option>
-              <option value="selesai">Selesai</option>
+              <option value="SEMUA">Semua Status Penukaran</option>
+              <option value="menunggu">Menunggu Pemeriksaan</option>
+              <option value="selesai">Selesai Ditukar</option>
               <option value="ditolak">Ditolak</option>
             </CustomSelect>
-            <Button size="sm" onClick={() => onOpenDetailPenukaran(null)}>
-              <Plus className="w-4 h-4" />
-              <span>Proses Penukaran Baru</span>
-            </Button>
           </div>
         </CardHeader>
         <CardContent className="p-0">

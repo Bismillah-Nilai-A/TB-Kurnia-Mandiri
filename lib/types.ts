@@ -383,6 +383,7 @@ export type Database = {
           isi_per_satuan_beli: number;
           harga_beli: number;
           harga_modal: number;
+          status?: StatusAkun;
           created_at: string;
         };
         Insert: {
@@ -399,6 +400,7 @@ export type Database = {
           isi_per_satuan_beli?: number;
           harga_beli?: number;
           harga_modal?: number;
+          status?: StatusAkun;
           created_at?: string;
         };
         Update: {
@@ -415,6 +417,7 @@ export type Database = {
           isi_per_satuan_beli?: number;
           harga_beli?: number;
           harga_modal?: number;
+          status?: StatusAkun;
           created_at?: string;
         };
       };

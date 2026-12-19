@@ -51,6 +51,7 @@ export function PengirimanPage() {
   const isKasir = role === "kasir";
   const isPengirim = role === "pengirim";
   const [kasirFormOpen, setKasirFormOpen] = useState(false);
+  const [adminKendalaDetailId, setAdminKendalaDetailId] = useState("");
 
   const [pengirimTab, setPengirimTab] = useState<
     "daftar" | "proses" | "kendala" | "riwayat"
@@ -243,23 +244,39 @@ export function PengirimanPage() {
         crumbs={
           isPengirim
             ? pengirimMeta.crumbs
-            : isKasir && kasirFormOpen
+            : isAdmin && adminKendalaDetailId
               ? [
-                  { label: crumbRoot },
-                  { label: "Penugasan Pengiriman" },
-                  { label: "Formulir Penugasan" },
+                  { label: "Pengawasan & Sistem" },
+                  { label: "Kendala Pengiriman" },
+                  { label: "Rincian Kendala" },
                 ]
-              : [{ label: crumbRoot }, { label: pageTitle }]
+              : isKasir && kasirFormOpen
+                ? [
+                    { label: crumbRoot },
+                    { label: "Penugasan Pengiriman" },
+                    { label: "Formulir Penugasan" },
+                  ]
+                : [{ label: crumbRoot }, { label: pageTitle }]
         }
         title={
           isPengirim
             ? pengirimMeta.title
-            : isKasir && kasirFormOpen
-              ? "Formulir Penugasan"
-              : pageTitle
+            : isAdmin && adminKendalaDetailId
+              ? "Rincian Kendala"
+              : isKasir && kasirFormOpen
+                ? "Formulir Penugasan"
+                : pageTitle
         }
         actions={
-          isPengirim ? (
+          isAdmin && adminKendalaDetailId ? (
+            <Button
+              variant="outline"
+              onClick={() => setAdminKendalaDetailId("")}
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Kembali</span>
+            </Button>
+          ) : isPengirim ? (
             pengirimTab === "daftar" &&
             pengirimSubView === "detail-penugasan" &&
             selectedPengirimItem ? (
@@ -337,7 +354,7 @@ export function PengirimanPage() {
         }
       />
 
-      {isAdmin && (
+      {isAdmin && !adminKendalaDetailId && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="p-5 flex flex-col justify-between gap-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2.5">
@@ -690,6 +707,8 @@ export function PengirimanPage() {
           isAdmin={isAdmin}
           isKasir={isKasir}
           canProcessFieldActions={isPengirim}
+          selectedKendalaId={adminKendalaDetailId}
+          onSelectKendalaId={setAdminKendalaDetailId}
           search={search}
           onSearchChange={setSearch}
           filterStatus={filterStatus}

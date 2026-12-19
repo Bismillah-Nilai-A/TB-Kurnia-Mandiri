@@ -234,15 +234,21 @@ export function usePiutang() {
     }
   };
 
-  const handleDeletePelanggan = async (p: PelangganRow) => {
-    if (!window.confirm(`Hapus pelanggan "${p.nama}"?`)) return;
+  const handleDeletePelanggan = async (p: PelangganRow): Promise<boolean> => {
+    setSubmitting(true);
+    setError(null);
     try {
       await hapusPelangganDB(p);
+      setInfoMessage(`Data pelanggan "${p.nama}" berhasil dihapus.`);
       await fetchAllData();
+      return true;
     } catch {
       setError(
         "Pelanggan tidak dapat dihapus karena masih memiliki riwayat transaksi/kasbon."
       );
+      return false;
+    } finally {
+      setSubmitting(false);
     }
   };
 

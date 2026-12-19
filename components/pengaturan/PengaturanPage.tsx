@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui";
 import { TabParamSync } from "@/components/ui/tab-param-sync";
-import { CheckCircle2, Plus, Download } from "lucide-react";
+import { CheckCircle2, Plus, Download, ArrowLeft } from "lucide-react";
 import { usePengaturan } from "./use-pengaturan";
 import { TabelPenggunaLogNotif } from "./komponen/TabelPenggunaLogNotif";
 
@@ -17,6 +17,9 @@ export function PengaturanPage() {
     users,
     showUserModal,
     setShowUserModal,
+    editingUser,
+    openCreateUserPage,
+    openEditUserPage,
     userForm,
     setUserForm,
     logs,
@@ -53,14 +56,34 @@ export function PengaturanPage() {
         onTab={handleTabFromUrl}
       />
       <PageHeader
-        crumbs={[{ label: "Pengawasan & Sistem" }, { label: pageTitle }]}
-        title={pageTitle}
+        crumbs={
+          activeTab === "pengguna" && showUserModal
+            ? [
+                { label: "Pengawasan & Sistem" },
+                { label: "Pengguna & Hak Akses" },
+                { label: "Formulir Akun" },
+              ]
+            : [{ label: "Pengawasan & Sistem" }, { label: pageTitle }]
+        }
+        title={
+          activeTab === "pengguna" && showUserModal ? "Formulir Akun" : pageTitle
+        }
         actions={
           activeTab === "pengguna" ? (
-            <Button onClick={() => setShowUserModal(true)}>
-              <Plus className="w-4 h-4" />
-              <span>Tambah Akun</span>
-            </Button>
+            showUserModal ? (
+              <Button
+                variant="outline"
+                onClick={() => setShowUserModal(false)}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali</span>
+              </Button>
+            ) : (
+              <Button onClick={openCreateUserPage}>
+                <Plus className="w-4 h-4" />
+                <span>Tambah Akun</span>
+              </Button>
+            )
           ) : activeTab === "log" ? (
             <Button onClick={handleDownloadLogsCSV}>
               <Download className="w-4 h-4" />
@@ -92,6 +115,8 @@ export function PengaturanPage() {
         notifs={notifs}
         showUserModal={showUserModal}
         setShowUserModal={setShowUserModal}
+        editingUser={editingUser}
+        onOpenEditUser={openEditUserPage}
         userForm={userForm}
         setUserForm={setUserForm}
         onCreateUser={handleCreateUser}

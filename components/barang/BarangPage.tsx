@@ -2,7 +2,15 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button, Card } from "@/components/ui";
+import {
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Input,
+  Label,
+} from "@/components/ui";
 import { TabParamSync } from "@/components/ui/tab-param-sync";
 import {
   Plus,
@@ -49,6 +57,8 @@ export default function BarangPage() {
     "list" | "batas-stok" | "cetak-barcode"
   >("list");
   const [selectedPoId, setSelectedPoId] = useState("");
+  const [adminRestokDetailId, setAdminRestokDetailId] = useState("");
+  const [adminHutangSelectedId, setAdminHutangSelectedId] = useState("");
   const [kasirPoInfo, setKasirPoInfo] = useState<string | null>(null);
   const [showKeluarScan, setShowKeluarScan] = useState(false);
 
@@ -108,7 +118,7 @@ export default function BarangPage() {
     openAddModal,
     openEditModal,
     handleSaveBarang,
-    handleDeleteBarang,
+    handleToggleStatusBarang,
     handleSaveMutasi,
     handleSaveRestok,
     handleUbahStatusRestok,
@@ -132,7 +142,10 @@ export default function BarangPage() {
   useEffect(() => {
     setKasirPoView("list");
     setKasirKatalogView("list");
-  }, [activeTab]);
+    setShowModal(false);
+    setAdminRestokDetailId("");
+    setAdminHutangSelectedId("");
+  }, [activeTab, setShowModal]);
 
   useEffect(() => {
     if (!isAdmin && activeTab === "hutang") {
@@ -164,20 +177,42 @@ export default function BarangPage() {
     (p) => p.status_barang === "diterima" || p.status_barang === "Selesai"
   ).length;
 
+  const activeRestokAdminPo = adminRestokDetailId
+    ? pesananList.find((p) => p.id_pesanan === adminRestokDetailId) || null
+    : null;
+
   const adminPageMeta =
     activeTab === "restok"
-      ? {
-          crumbs: [{ label: "Pemantauan Toko" }, { label: "Laporan Pesanan" }],
-          title: "Laporan Pesanan",
-        }
-      : activeTab === "hutang"
+      ? activeRestokAdminPo
         ? {
             crumbs: [
-              { label: "Keuangan & Persetujuan" },
-              { label: "Hutang Pemasok" },
+              { label: "Pemantauan Toko" },
+              { label: "Laporan Pesanan", href: "/barang?tab=restok" },
+              { label: "Rincian Pesanan" },
             ],
-            title: "Hutang Pemasok",
+            title: "Rincian Pesanan",
           }
+        : {
+            crumbs: [{ label: "Pemantauan Toko" }, { label: "Laporan Pesanan" }],
+            title: "Laporan Pesanan",
+          }
+      : activeTab === "hutang"
+        ? adminHutangSelectedId
+          ? {
+              crumbs: [
+                { label: "Keuangan & Persetujuan" },
+                { label: "Hutang Pemasok", href: "/barang?tab=hutang" },
+                { label: "Pembayaran Tagihan Pemasok" },
+              ],
+              title: "Pembayaran Tagihan Pemasok",
+            }
+          : {
+              crumbs: [
+                { label: "Keuangan & Persetujuan" },
+                { label: "Hutang Pemasok" },
+              ],
+              title: "Hutang Pemasok",
+            }
         : activeTab === "mutasi"
           ? {
               crumbs: [
@@ -235,7 +270,18 @@ export default function BarangPage() {
             ],
             title: "Barang Keluar",
           }
-        : kasirKatalogView === "batas-stok"
+        : showModal
+          ? {
+              crumbs: [
+                { label: "Persediaan & Pembelian" },
+                { label: "Barang & Stok" },
+                { label: editingItem ? "Ubah Barang" : "Tambah Barang" },
+              ],
+              title: editingItem
+                ? `Ubah Barang (${editingItem.kode_barang})`
+                : "Tambah Barang Baru",
+            }
+          : kasirKatalogView === "batas-stok"
           ? {
               crumbs: [
                 { label: "Persediaan & Pembelian" },
@@ -278,6 +324,36 @@ export default function BarangPage() {
                 <Download className="w-4 h-4" />
                 <span>Ekspor Stok ke Excel</span>
               </Button>
+            ) : activeTab === "hutang" && adminHutangSelectedId ? (
+              <Button
+                variant="outline"
+                onClick={() => setAdminHutangSelectedId("")}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali</span>
+              </Button>
+            ) : activeTab === "restok" && activeRestokAdminPo ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setAdminRestokDetailId("")}
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Kembali</span>
+                </Button>
+                {activeRestokAdminPo.sisa_tagihan > 0 && (
+                  <Button
+                    onClick={() => {
+                      const poId = activeRestokAdminPo.id_pesanan;
+                      setAdminRestokDetailId("");
+                      setActiveTab("hutang");
+                      setTimeout(() => setAdminHutangSelectedId(poId), 0);
+                    }}
+                  >
+                    Bayar Tagihan Pemasok
+                  </Button>
+                )}
+              </div>
             ) : undefined
           ) : activeTab === "restok" ? (
             kasirPoView === "list" ? (
@@ -314,6 +390,11 @@ export default function BarangPage() {
             >
               <Barcode className="w-4 h-4" />
               <span>Pindai Barcode Barang</span>
+            </Button>
+          ) : showModal ? (
+            <Button variant="outline" onClick={() => setShowModal(false)}>
+              <ArrowLeft className="w-4 h-4" />
+              <span>Kembali ke Barang &amp; Stok</span>
             </Button>
           ) : kasirKatalogView === "batas-stok" ? (
             <Button
@@ -363,7 +444,7 @@ export default function BarangPage() {
       />
 
       {isAdmin &&
-        (activeTab === "hutang" ? (
+        (activeTab === "hutang" && !adminHutangSelectedId ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
             <Card className="p-5 flex flex-col justify-between gap-2.5 min-w-0">
               <div className="flex items-center justify-between gap-2.5">
@@ -492,7 +573,7 @@ export default function BarangPage() {
       )}
 
       {activeTab === "katalog" &&
-        (isAdmin || kasirKatalogView === "list" ? (
+        (isAdmin ? (
           <TabelKatalogBarang
             search={search}
             setSearch={setSearch}
@@ -503,11 +584,258 @@ export default function BarangPage() {
             setFilterStok={setFilterStok}
             lowStockCount={lowStockItems.length}
             loading={loading}
+            submitting={submitting}
             filtered={filtered}
             setBarcodeItem={setBarcodeItem}
             openEditModal={openEditModal}
-            handleDeleteBarang={handleDeleteBarang}
-            readOnly={isAdmin}
+            handleToggleStatusBarang={handleToggleStatusBarang}
+            readOnly={true}
+          />
+        ) : showModal ? (
+          <Card className="print:hidden">
+            <CardHeader className="border-b border-[#E2E8F0]">
+              <CardTitle>
+                {editingItem
+                  ? `Formulir Ubah Data Barang (${editingItem.kode_barang} - ${editingItem.nama})`
+                  : "Formulir Tambah Barang Baru"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-5">
+              <form
+                onSubmit={async (e) => {
+                  await handleSaveBarang(e);
+                  setKasirPoInfo(
+                    editingItem
+                      ? `Perubahan barang ${formData.kode_barang} berhasil disimpan.`
+                      : `Barang baru ${formData.kode_barang} berhasil ditambahkan ke katalog.`
+                  );
+                }}
+                className="flex flex-col gap-4"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <Label>Kode Barang</Label>
+                    <Input
+                      placeholder="Contoh: A089"
+                      value={formData.kode_barang}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          kode_barang: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Kategori</Label>
+                    <Input
+                      placeholder="Contoh: Material Dasar"
+                      value={formData.kategori}
+                      onChange={(e) =>
+                        setFormData({ ...formData, kategori: e.target.value })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Nama Barang</Label>
+                    <Input
+                      placeholder="Masukkan nama lengkap barang"
+                      value={formData.nama}
+                      onChange={(e) =>
+                        setFormData({ ...formData, nama: e.target.value })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Barcode (Code 128 / EAN)</Label>
+                    <Input
+                      placeholder="Contoh: 899202600089"
+                      value={formData.barcode}
+                      onChange={(e) =>
+                        setFormData({ ...formData, barcode: e.target.value })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <Label>Satuan Pembelian</Label>
+                    <Input
+                      placeholder="Sak / Dus / Truck"
+                      value={formData.satuan_pembelian}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          satuan_pembelian: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Isi per Satuan Beli</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={formData.isi_per_satuan_beli}
+                      onChange={(e) => {
+                        const isi = e.target.value;
+                        const beliNum = Number(formData.harga_beli) || 0;
+                        const isiNum = Math.max(1, Number(isi) || 1);
+                        const modalUnit = Math.round(beliNum / isiNum);
+                        setFormData({
+                          ...formData,
+                          isi_per_satuan_beli: isi,
+                          harga: beliNum
+                            ? String(Math.round(modalUnit * 1.3))
+                            : formData.harga,
+                        });
+                      }}
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Satuan Jual Dasar</Label>
+                    <Input
+                      placeholder="Pcs / Sak / Batang"
+                      value={formData.satuan}
+                      onChange={(e) =>
+                        setFormData({ ...formData, satuan: e.target.value })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <Label>Harga Beli Pemasok (Rp)</Label>
+                    <Input
+                      type="number"
+                      placeholder="50000"
+                      value={formData.harga_beli}
+                      onChange={(e) => {
+                        const beli = e.target.value;
+                        const isiNum = Math.max(
+                          1,
+                          Number(formData.isi_per_satuan_beli) || 1
+                        );
+                        const modalUnit = beli
+                          ? Math.round(Number(beli) / isiNum)
+                          : 0;
+                        const jualOtomatis = beli
+                          ? String(Math.round(modalUnit * 1.3))
+                          : formData.harga;
+                        setFormData({
+                          ...formData,
+                          harga_beli: beli,
+                          harga: jualOtomatis,
+                        });
+                      }}
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Harga Jual Awal (Rp) [+30%]</Label>
+                    <Input
+                      type="number"
+                      placeholder="65000"
+                      value={formData.harga}
+                      onChange={(e) =>
+                        setFormData({ ...formData, harga: e.target.value })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Stok Terkini</Label>
+                    <Input
+                      type="number"
+                      value={formData.stok}
+                      onChange={(e) =>
+                        setFormData({ ...formData, stok: e.target.value })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Stok Minimum</Label>
+                    <Input
+                      type="number"
+                      value={formData.stok_min}
+                      onChange={(e) =>
+                        setFormData({ ...formData, stok_min: e.target.value })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <label className="inline-flex items-center gap-2 text-sm text-[#334155] cursor-pointer w-fit">
+                  <input
+                    type="checkbox"
+                    checked={formData.barcode_fisik}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        barcode_fisik: e.target.checked,
+                      })
+                    }
+                    className="rounded border-[#CBD5E1]"
+                  />
+                  <span>
+                    Barang menggunakan label barcode fisik pada kemasan (centang
+                    jika ditempel label)
+                  </span>
+                </label>
+
+                <div className="flex justify-end gap-2 pt-4 border-t border-[#E2E8F0]">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowModal(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button type="submit" disabled={submitting}>
+                    {submitting ? "Menyimpan..." : "Simpan Barang"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        ) : kasirKatalogView === "list" ? (
+          <TabelKatalogBarang
+            search={search}
+            setSearch={setSearch}
+            selectedCategory={selectedCategory}
+            setSelectedCategory={setSelectedCategory}
+            categories={categories}
+            filterStok={filterStok}
+            setFilterStok={setFilterStok}
+            lowStockCount={lowStockItems.length}
+            loading={loading}
+            submitting={submitting}
+            filtered={filtered}
+            setBarcodeItem={setBarcodeItem}
+            openEditModal={openEditModal}
+            handleToggleStatusBarang={handleToggleStatusBarang}
+            readOnly={false}
           />
         ) : kasirKatalogView === "batas-stok" ? (
           <FormBatasStokCard
@@ -567,9 +895,13 @@ export default function BarangPage() {
             setRestokForm={setRestokForm}
             setShowRestokModal={setShowRestokModal}
             handleUbahStatusRestok={handleUbahStatusRestok}
+            selectedPesananId={adminRestokDetailId}
+            onSelectPesananId={setAdminRestokDetailId}
             onBukaBayarPemasok={(poId) => {
-              if (poId) setSelectedPoId(poId);
               setActiveTab("hutang");
+              if (poId) {
+                setTimeout(() => setAdminHutangSelectedId(poId), 0);
+              }
             }}
             onOpenPenerimaan={(poId) => openKasirPoView("penerimaan", poId)}
             onOpenRetur={(poId) => openKasirPoView("retur", poId)}
@@ -622,8 +954,8 @@ export default function BarangPage() {
       {activeTab === "hutang" && isAdmin && (
         <TabelHutangPemasok
           tagihanList={tagihanPemasokList}
-          initialSelectedId={selectedPoId}
-          onClearInitialSelected={() => setSelectedPoId("")}
+          selectedId={adminHutangSelectedId}
+          onSelectId={setAdminHutangSelectedId}
           submitting={submitting}
           onBayarTagihan={handleBayarTagihanPemasok}
         />
@@ -633,12 +965,6 @@ export default function BarangPage() {
         <ModalBarang
           items={items}
           submitting={submitting}
-          showModal={showModal}
-          setShowModal={setShowModal}
-          editingItem={editingItem}
-          formData={formData}
-          setFormData={setFormData}
-          handleSaveBarang={handleSaveBarang}
           showMutasiModal={showMutasiModal}
           setShowMutasiModal={setShowMutasiModal}
           mutasiForm={mutasiForm}

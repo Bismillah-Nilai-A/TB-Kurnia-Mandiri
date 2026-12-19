@@ -161,6 +161,7 @@ export async function tambahPenggunaBaruSupabase(userForm: {
   username: string;
   password: string;
   role: Role;
+  status?: StatusAkun;
 }) {
   const cleanUsername = userForm.username.trim().toLowerCase().slice(0, 20);
   const payload = {
@@ -168,7 +169,7 @@ export async function tambahPenggunaBaruSupabase(userForm: {
     username: cleanUsername,
     password: userForm.password,
     role: userForm.role,
-    status: "aktif" as StatusAkun,
+    status: (userForm.status || "aktif") as StatusAkun,
   };
   const { error } = await supabase.from("pengguna").insert(payload);
   if (error) throw error;
@@ -180,10 +181,52 @@ export async function tambahPenggunaBaruSupabase(userForm: {
       nama: payload.nama,
       username: cleanUsername,
       role: payload.role,
+      status: payload.status,
       email_sintetis: usernameToSyntheticEmail(cleanUsername),
     },
   });
 
+  return cleanUsername;
+}
+
+export async function updatePenggunaSupabase(
+  u: UserRow,
+  userForm: {
+    nama: string;
+    username: string;
+    password?: string;
+    role: Role;
+    status: StatusAkun;
+  }
+) {
+  const cleanUsername = userForm.username.trim().toLowerCase().slice(0, 20);
+  const cleanNama = userForm.nama.trim().slice(0, 50);
+  const updatePayload: Record<string, unknown> = {
+    nama: cleanNama,
+    username: cleanUsername,
+    role: userForm.role,
+    status: userForm.status,
+  };
+  if (userForm.password && userForm.password.trim().length > 0) {
+    updatePayload.password = userForm.password;
+  }
+  const { error } = await supabase
+    .from("pengguna")
+    .update(updatePayload)
+    .eq("id_pengguna", u.id_pengguna || u.id);
+  if (error) throw error;
+
+  await logAktivitas({
+    modul: "Pengguna",
+    aktivitas: `Ubah akun @${cleanUsername} (${userForm.role})`.slice(0, 50),
+    dataSebelum: { nama: u.nama, username: u.username, role: u.role, status: u.status },
+    dataSesudah: {
+      nama: cleanNama,
+      username: cleanUsername,
+      role: userForm.role,
+      status: userForm.status,
+    },
+  });
   return cleanUsername;
 }
 

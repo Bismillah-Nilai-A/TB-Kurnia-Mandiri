@@ -19,8 +19,8 @@ import type { TagihanPemasokRow } from "../layanan-barang";
 
 interface TabelHutangPemasokProps {
   tagihanList: TagihanPemasokRow[];
-  initialSelectedId?: string;
-  onClearInitialSelected?: () => void;
+  selectedId?: string;
+  onSelectId?: (id: string) => void;
   submitting: boolean;
   onBayarTagihan: (
     tagihan: TagihanPemasokRow,
@@ -33,16 +33,32 @@ interface TabelHutangPemasokProps {
 
 export function TabelHutangPemasok({
   tagihanList,
-  initialSelectedId,
-  onClearInitialSelected,
+  selectedId,
+  onSelectId,
   submitting,
   onBayarTagihan,
 }: TabelHutangPemasokProps) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [statusFilter, setStatusFilter] = useState("SEMUA");
-  const [selectedTagihan, setSelectedTagihan] =
-    useState<TagihanPemasokRow | null>(null);
+  const [internalSelectedId, setInternalSelectedId] = useState("");
+  const activeSelectedId =
+    selectedId !== undefined ? selectedId : internalSelectedId;
+  const setSelectedId = (id: string) => {
+    if (onSelectId) {
+      onSelectId(id);
+    } else {
+      setInternalSelectedId(id);
+    }
+  };
+  const selectedTagihan = activeSelectedId
+    ? tagihanList.find(
+        (t) =>
+          t.id_pesanan === activeSelectedId ||
+          t.id === activeSelectedId ||
+          t.id_tagihan === activeSelectedId
+      ) || null
+    : null;
   const [selectedTerminId, setSelectedTerminId] = useState("");
   const [tanggalBayar, setTanggalBayar] = useState(
     new Date().toISOString().slice(0, 10)
@@ -54,36 +70,30 @@ export function TabelHutangPemasok({
     setPage(1);
   }, [tagihanList.length, statusFilter]);
 
-  const openBayar = (t: TagihanPemasokRow) => {
-    setSelectedTagihan(t);
-    const belumBayar = (t.pembayaran_pemasok || []).filter(
+  useEffect(() => {
+    if (!selectedTagihan) return;
+    const belumBayar = (selectedTagihan.pembayaran_pemasok || []).filter(
       (pb) => pb.status !== "lunas"
     );
     const firstTermin = belumBayar[0] || null;
     setSelectedTerminId(firstTermin ? firstTermin.id_pembayaran_pemasok : "");
     setTanggalBayar(new Date().toISOString().slice(0, 10));
     setNominal(
-      String(firstTermin ? firstTermin.nominal : Number(t.sisa_tagihan || 0))
+      String(
+        firstTermin
+          ? firstTermin.nominal
+          : Number(selectedTagihan.sisa_tagihan || 0)
+      )
     );
     setKeterangan(
       firstTermin?.keterangan ||
-        `Pembayaran termin ke-${firstTermin?.termin_ke || (t.pembayaran_pemasok?.length || 0) + 1}`
+        `Pembayaran termin ke-${firstTermin?.termin_ke || (selectedTagihan.pembayaran_pemasok?.length || 0) + 1}`
     );
-  };
+  }, [selectedTagihan]);
 
-  useEffect(() => {
-    if (!initialSelectedId || tagihanList.length === 0) return;
-    const match = tagihanList.find(
-      (t) =>
-        t.id_pesanan === initialSelectedId ||
-        t.id === initialSelectedId ||
-        t.id_tagihan === initialSelectedId
-    );
-    if (match) {
-      openBayar(match);
-    }
-    onClearInitialSelected?.();
-  }, [initialSelectedId, tagihanList, onClearInitialSelected]);
+  const openBayar = (t: TagihanPemasokRow) => {
+    setSelectedId(t.id_pesanan || t.id);
+  };
 
   const filteredTagihan = tagihanList.filter((t) => {
     const lunas = t.status === "lunas" || Number(t.sisa_tagihan) <= 0;
@@ -104,7 +114,7 @@ export function TabelHutangPemasok({
       selectedTerminId || undefined,
       tanggalBayar
     );
-    setSelectedTagihan(null);
+    setSelectedId("");
   };
 
   if (selectedTagihan) {
@@ -114,29 +124,29 @@ export function TabelHutangPemasok({
 
     return (
       <div className="flex flex-col gap-5 print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        {!onSelectId && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setSelectedTagihan(null)}
+              onClick={() => setSelectedId("")}
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Kembali ke Hutang Pemasok</span>
             </Button>
           </div>
-          <StatusBadge
-            status={sisaTagihan <= 0 ? "lunas" : selectedTagihan.status}
-            tone={sisaTagihan <= 0 ? "success" : "warning"}
-          />
-        </div>
+        )}
 
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
             <CardTitle>
               Rincian Termin Pesanan {selectedTagihan.no_pesanan || "-"} (
               {selectedTagihan.pemasok?.nama || "Pemasok"})
             </CardTitle>
+            <StatusBadge
+              status={sisaTagihan <= 0 ? "lunas" : selectedTagihan.status}
+              tone={sisaTagihan <= 0 ? "success" : "warning"}
+            />
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -267,6 +277,8 @@ export function TabelHutangPemasok({
                     <CustomDatePicker
                       value={tanggalBayar}
                       onChange={setTanggalBayar}
+                      placement="top"
+                      alignRight
                       aria-label="Pilih tanggal pembayaran pemasok"
                     />
                   </div>
@@ -308,7 +320,7 @@ export function TabelHutangPemasok({
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setSelectedTagihan(null)}
+                    onClick={() => setSelectedId("")}
                   >
                     Batal
                   </Button>
@@ -332,7 +344,7 @@ export function TabelHutangPemasok({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setSelectedTagihan(null)}
+              onClick={() => setSelectedId("")}
             >
               Tutup
             </Button>

@@ -2,7 +2,16 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/ui/page-header";
-import { Button, Card } from "@/components/ui";
+import {
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Input,
+  Label,
+  CustomSelect,
+} from "@/components/ui";
 import { TabParamSync } from "@/components/ui/tab-param-sync";
 import {
   Plus,
@@ -20,6 +29,7 @@ import { TabelTagihanPiutang } from "./komponen/TabelTagihanPiutang";
 import { KasirPembayaranPiutang } from "./komponen/KasirPembayaranPiutang";
 import { TabelDataPelanggan } from "./komponen/TabelDataPelanggan";
 import { ModalPiutangPelanggan } from "./komponen/ModalPiutangPelanggan";
+import type { JenisPelanggan, StatusKasbon } from "@/lib/types";
 import type { PelangganRow } from "./layanan-piutang";
 
 const PIUTANG_ALLOWED_TABS = ["tagihan", "persetujuan", "pelanggan"] as const;
@@ -31,6 +41,10 @@ export function PiutangPage() {
   const [selectedPiutangPelangganId, setSelectedPiutangPelangganId] = useState<
     string | null
   >(null);
+  const [adminKasbonDetailId, setAdminKasbonDetailId] = useState("");
+  const [riwayatPelangganId, setRiwayatPelangganId] = useState<string | null>(
+    null
+  );
 
   const {
     activeTab,
@@ -81,7 +95,14 @@ export function PiutangPage() {
 
   useEffect(() => {
     setSelectedPiutangPelangganId(null);
-  }, [activeTab]);
+    setAdminKasbonDetailId("");
+    setRiwayatPelangganId(null);
+    setShowPelangganModal(false);
+  }, [activeTab, setShowPelangganModal]);
+
+  const riwayatPelanggan: PelangganRow | null = riwayatPelangganId
+    ? pelangganList.find((p) => p.id === riwayatPelangganId) || null
+    : null;
 
   const selectedPiutangPelanggan: PelangganRow | null =
     selectedPiutangPelangganId
@@ -101,10 +122,38 @@ export function PiutangPage() {
 
   const kasirMeta =
     activeTab === "pelanggan"
-      ? { label: "Data Pelanggan", title: "Data Pelanggan" }
+      ? showPelangganModal
+        ? {
+            label: "Data Pelanggan",
+            subLabel: editingPelanggan
+              ? "Ubah Data Pelanggan"
+              : "Tambah Pelanggan",
+            title: editingPelanggan
+              ? "Ubah Data Pelanggan"
+              : "Tambah Pelanggan Baru",
+          }
+        : riwayatPelanggan
+          ? {
+              label: "Data Pelanggan",
+              subLabel: "Riwayat Pelanggan",
+              title: "Riwayat Pelanggan",
+            }
+          : {
+              label: "Data Pelanggan",
+              subLabel: null,
+              title: "Data Pelanggan",
+            }
       : selectedPiutangPelanggan
-        ? { label: "Piutang & Sisa Tagihan", title: "Piutang & Sisa Tagihan" }
-        : { label: "Pembayaran & Piutang", title: "Pembayaran & Piutang" };
+        ? {
+            label: "Pembayaran & Piutang",
+            subLabel: "Piutang & Sisa Tagihan",
+            title: "Piutang & Sisa Tagihan",
+          }
+        : {
+            label: "Pembayaran & Piutang",
+            subLabel: null,
+            title: "Pembayaran & Piutang",
+          };
 
   return (
     <div className="flex flex-col gap-6">
@@ -116,26 +165,66 @@ export function PiutangPage() {
       <PageHeader
         crumbs={
           isAdmin
-            ? [
-                { label: "Keuangan & Persetujuan" },
-                { label: "Piutang Pelanggan" },
-              ]
-            : selectedPiutangPelanggan && activeTab !== "pelanggan"
+            ? adminKasbonDetailId
+              ? [
+                  { label: "Keuangan & Persetujuan" },
+                  { label: "Piutang Pelanggan" },
+                  { label: "Rincian Kasbon" },
+                ]
+              : [
+                  { label: "Keuangan & Persetujuan" },
+                  { label: "Piutang Pelanggan" },
+                ]
+            : kasirMeta.subLabel
               ? [
                   { label: "Penjualan & Kasir" },
-                  { label: "Pembayaran & Piutang" },
-                  { label: "Piutang & Sisa Tagihan" },
+                  { label: kasirMeta.label },
+                  { label: kasirMeta.subLabel },
                 ]
               : [{ label: "Penjualan & Kasir" }, { label: kasirMeta.label }]
         }
-        title={isAdmin ? "Piutang Pelanggan" : kasirMeta.title}
+        title={
+          isAdmin
+            ? adminKasbonDetailId
+              ? "Rincian Kasbon"
+              : "Piutang Pelanggan"
+            : kasirMeta.title
+        }
         actions={
-          !isAdmin && activeTab === "pelanggan" ? (
-            <Button onClick={openTambahPelangganModal}>
-              <Plus className="w-4 h-4" />
-              <span>Tambah Pelanggan</span>
-            </Button>
-          ) : !isAdmin && selectedPiutangPelanggan ? (
+          isAdmin ? (
+            adminKasbonDetailId ? (
+              <Button
+                variant="outline"
+                onClick={() => setAdminKasbonDetailId("")}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali</span>
+              </Button>
+            ) : undefined
+          ) : activeTab === "pelanggan" ? (
+            showPelangganModal ? (
+              <Button
+                variant="outline"
+                onClick={() => setShowPelangganModal(false)}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali</span>
+              </Button>
+            ) : riwayatPelanggan ? (
+              <Button
+                variant="outline"
+                onClick={() => setRiwayatPelangganId(null)}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali</span>
+              </Button>
+            ) : (
+              <Button onClick={openTambahPelangganModal}>
+                <Plus className="w-4 h-4" />
+                <span>Tambah Pelanggan</span>
+              </Button>
+            )
+          ) : selectedPiutangPelanggan ? (
             <Button
               variant="outline"
               onClick={() => setSelectedPiutangPelangganId(null)}
@@ -147,7 +236,7 @@ export function PiutangPage() {
         }
       />
 
-      {isAdmin && (
+      {isAdmin && !adminKasbonDetailId && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
           <Card className="p-5 flex flex-col justify-between gap-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2.5">
@@ -244,6 +333,8 @@ export function PiutangPage() {
           submitting={submitting}
           tagihanList={tagihanList}
           kasbonList={kasbonList}
+          selectedKasbonId={adminKasbonDetailId}
+          onSelectKasbonId={setAdminKasbonDetailId}
           onOpenBayarModal={(t) => {
             setBayarModal(t);
             setNominalBayar(String(t.sisa_tagihan));
@@ -272,14 +363,156 @@ export function PiutangPage() {
       )}
 
       {!isAdmin && activeTab === "pelanggan" && (
-        <TabelDataPelanggan
-          search={search}
-          onSearchChange={setSearch}
-          pelangganList={pelangganList}
-          onEditPelanggan={openEditPelangganModal}
-          onDeletePelanggan={handleDeletePelanggan}
-          readOnly={isAdmin}
-        />
+        showPelangganModal ? (
+          <Card className="print:hidden">
+            <CardHeader className="border-b border-[#E2E8F0]">
+              <CardTitle>
+                {editingPelanggan
+                  ? `Formulir Edit Pelanggan (${editingPelanggan.nama})`
+                  : "Formulir Pelanggan Baru"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-5">
+              <form
+                onSubmit={handleSavePelanggan}
+                className="flex flex-col gap-4"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label>Nama Pelanggan / Perusahaan</Label>
+                    <Input
+                      placeholder="Contoh: PT Maju Jaya Konstruksi"
+                      value={pelangganForm.nama}
+                      onChange={(e) =>
+                        setPelangganForm({
+                          ...pelangganForm,
+                          nama: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label>Jenis Pelanggan</Label>
+                    <CustomSelect
+                      value={pelangganForm.jenis}
+                      onChange={(e) =>
+                        setPelangganForm({
+                          ...pelangganForm,
+                          jenis: e.target.value as JenisPelanggan,
+                        })
+                      }
+                      aria-label="Jenis pelanggan"
+                      className="w-full mt-1"
+                    >
+                      <option value="proyek">Proyek / Kontraktor</option>
+                      <option value="perorangan">Perorangan</option>
+                    </CustomSelect>
+                  </div>
+                  <div>
+                    <Label>No. Telepon / WA</Label>
+                    <Input
+                      placeholder="0812..."
+                      value={pelangganForm.kontak}
+                      onChange={(e) =>
+                        setPelangganForm({
+                          ...pelangganForm,
+                          kontak: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label>Batas Maksimal Kasbon (Rp)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={pelangganForm.batas_kasbon}
+                      onChange={(e) =>
+                        setPelangganForm({
+                          ...pelangganForm,
+                          batas_kasbon: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                      required
+                    />
+                  </div>
+                  {editingPelanggan && (
+                    <div>
+                      <Label>Status Kasbon</Label>
+                      <CustomSelect
+                        value={pelangganForm.status_kasbon}
+                        onChange={(e) =>
+                          setPelangganForm({
+                            ...pelangganForm,
+                            status_kasbon: e.target.value as StatusKasbon,
+                          })
+                        }
+                        aria-label="Status kasbon pelanggan"
+                        className="w-full mt-1"
+                      >
+                        <option value="aktif">Aktif</option>
+                        <option value="menunggu">Menunggu</option>
+                        <option value="ditolak">Ditolak</option>
+                      </CustomSelect>
+                    </div>
+                  )}
+                  <div className={editingPelanggan ? "" : "md:col-span-2"}>
+                    <Label>Alamat Lengkap</Label>
+                    <Input
+                      placeholder="Alamat proyek / rumah..."
+                      value={pelangganForm.alamat}
+                      onChange={(e) =>
+                        setPelangganForm({
+                          ...pelangganForm,
+                          alamat: e.target.value,
+                        })
+                      }
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-4 border-t border-[#E2E8F0]">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowPelangganModal(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button type="submit" disabled={submitting}>
+                    {submitting ? "Menyimpan..." : "Simpan Pelanggan"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        ) : (
+          <TabelDataPelanggan
+            search={search}
+            onSearchChange={setSearch}
+            pelangganList={pelangganList}
+            riwayatTarget={riwayatPelanggan}
+            onSelectRiwayatTarget={(p) =>
+              setRiwayatPelangganId(p ? p.id : null)
+            }
+            onEditPelanggan={(p) => {
+              setRiwayatPelangganId(null);
+              openEditPelangganModal(p);
+            }}
+            onDeletePelanggan={handleDeletePelanggan}
+            onBayarPiutangPelanggan={(p) => {
+              setRiwayatPelangganId(null);
+              setActiveTab("tagihan");
+              setSelectedPiutangPelangganId(p.id);
+            }}
+            submitting={submitting}
+            readOnly={isAdmin}
+          />
+        )
       )}
 
       <ModalPiutangPelanggan
@@ -298,12 +531,6 @@ export function PiutangPage() {
         alasanPenolakan={alasanPenolakan}
         setAlasanPenolakan={setAlasanPenolakan}
         onTolakKasbon={handleTolakKasbon}
-        showPelangganModal={showPelangganModal}
-        setShowPelangganModal={setShowPelangganModal}
-        editingPelanggan={editingPelanggan}
-        pelangganForm={pelangganForm}
-        setPelangganForm={setPelangganForm}
-        onSavePelanggan={handleSavePelanggan}
         kwitansiBayar={kwitansiBayar}
         setKwitansiBayar={setKwitansiBayar}
       />

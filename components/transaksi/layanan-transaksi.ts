@@ -12,6 +12,7 @@ export type PelangganRow = Database["public"]["Tables"]["pelanggan"]["Row"] & {
 export type TransaksiRow = Database["public"]["Tables"]["transaksi"]["Row"] & {
   id: string;
   pelanggan?: { nama: string; alamat?: string | null } | null;
+  pengguna?: { nama: string } | null;
   detail_transaksi?: Array<{
     id: string;
     id_detail_transaksi?: string;
@@ -43,6 +44,101 @@ export interface CartItem {
   barang: BarangRow;
   jumlah: number;
   hargaNego: string; // Kosong jika pakai harga jual awal, terisi jika pembeli menawar harga
+}
+
+export interface SnapPayResult {
+  transaction_id?: string;
+  order_id?: string;
+  payment_type?: string;
+  transaction_status?: string;
+  status_message?: string;
+}
+
+export interface SnapPayCallbacks {
+  onSuccess?: (result: SnapPayResult) => void;
+  onPending?: (result: SnapPayResult) => void;
+  onError?: (result: SnapPayResult) => void;
+  onClose?: () => void;
+}
+
+declare global {
+  interface Window {
+    snap?: {
+      pay: (snapToken: string, callbacks?: SnapPayCallbacks) => void;
+    };
+  }
+}
+
+export const MIDTRANS_VA_QRIS_PAYMENTS = [
+  "gopay",
+  "other_qris",
+  "bca_va",
+  "bni_va",
+  "bri_va",
+  "echannel",
+  "permata_va",
+  "cimb_va",
+  "other_va",
+];
+
+let snapScriptPromise: Promise<void> | null = null;
+
+export function loadMidtransSnapScript(): Promise<void> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Midtrans Snap hanya berjalan di browser."));
+  }
+  if (window.snap && typeof window.snap.pay === "function") {
+    return Promise.resolve();
+  }
+  if (snapScriptPromise) {
+    return snapScriptPromise;
+  }
+
+  snapScriptPromise = new Promise((resolve, reject) => {
+    const existing = document.getElementById(
+      "midtrans-snap-script"
+    ) as HTMLScriptElement | null;
+    if (existing) {
+      if (window.snap && typeof window.snap.pay === "function") {
+        resolve();
+        return;
+      }
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener(
+        "error",
+        () => {
+          snapScriptPromise = null;
+          reject(new Error("Gagal memuat skrip Midtrans Snap."));
+        },
+        { once: true }
+      );
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.id = "midtrans-snap-script";
+    script.src = "https://app.sandbox.midtrans.com/snap/snap.js";
+    const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "";
+    if (clientKey) {
+      script.setAttribute("data-client-key", clientKey);
+    }
+    script.async = true;
+    script.onload = () => {
+      if (window.snap && typeof window.snap.pay === "function") {
+        resolve();
+      } else {
+        snapScriptPromise = null;
+        reject(new Error("Objek Midtrans Snap tidak tersedia."));
+      }
+    };
+    script.onerror = () => {
+      snapScriptPromise = null;
+      reject(new Error("Gagal mengunduh skrip Midtrans Snap Sandbox."));
+    };
+    document.body.appendChild(script);
+  });
+
+  return snapScriptPromise;
 }
 
 export interface SnapModalState {
@@ -111,6 +207,7 @@ export async function muatDataPos(): Promise<{
         `
         *,
         pelanggan:pelanggan_id(nama, alamat),
+        pengguna:pengguna_id(nama),
         detail_transaksi(
           id_detail_transaksi, satuan_barang_id, jumlah, harga_awal, harga_nego, harga_satuan, subtotal,
           satuan_barang:satuan_barang_id(
@@ -125,6 +222,7 @@ export async function muatDataPos(): Promise<{
     supabase
       .from("barang")
       .select("*, satuan_barang(*)")
+      .neq("status", "nonaktif")
       .order("kode_barang", { ascending: true }),
     supabase
       .from("pelanggan")
@@ -265,6 +363,7 @@ export async function buatTransaksiMidtrans({
         order_id: noNota,
         gross_amount: Math.round(cartTotal),
       },
+      enabled_payments: MIDTRANS_VA_QRIS_PAYMENTS,
       customer_details: {
         first_name: selectedCustomer?.nama || "Pelanggan Umum",
         phone: selectedCustomer?.kontak || "08123456789",

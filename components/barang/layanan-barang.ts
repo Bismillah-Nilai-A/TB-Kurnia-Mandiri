@@ -305,6 +305,7 @@ export function mapBarangWithSatuan(raw: Record<string, unknown>): BarangRow {
     isi_per_satuan_beli: Number(raw.isi_per_satuan_beli ?? 1),
     harga_beli: Number(raw.harga_beli ?? hargaModal),
     harga_modal: hargaModal,
+    status: raw.status === "nonaktif" ? "nonaktif" : "aktif",
     created_at: String(raw.created_at || new Date().toISOString()),
     satuan_barang: satuanList,
     harga: hargaJualAwal,
@@ -709,18 +710,33 @@ export async function simpanBarangKeDatabase(
   }
 }
 
-export async function hapusBarangDariDatabase(item: BarangRow): Promise<void> {
-  const { error: delError } = await supabase
+export async function toggleStatusBarangDiDatabase(
+  item: BarangRow
+): Promise<"aktif" | "nonaktif"> {
+  const nextStatus: "aktif" | "nonaktif" =
+    item.status === "nonaktif" ? "aktif" : "nonaktif";
+  const { error: updError } = await supabase
     .from("barang")
-    .delete()
+    .update({ status: nextStatus })
     .eq("id_barang", item.id_barang || item.id);
-  if (delError) throw delError;
+  if (updError) throw updError;
 
   await logAktivitas({
     modul: "Barang",
-    aktivitas: `Menghapus barang ${item.kode_barang}`.slice(0, 50),
-    dataSebelum: { kode_barang: item.kode_barang, nama: item.nama },
+    aktivitas: `${nextStatus === "nonaktif" ? "Menonaktifkan" : "Mengaktifkan"} barang ${item.kode_barang}`.slice(0, 50),
+    dataSebelum: {
+      kode_barang: item.kode_barang,
+      nama: item.nama,
+      status: item.status || "aktif",
+    },
+    dataSesudah: {
+      kode_barang: item.kode_barang,
+      nama: item.nama,
+      status: nextStatus,
+    },
   });
+
+  return nextStatus;
 }
 
 export async function simpanMutasiKeDatabase(

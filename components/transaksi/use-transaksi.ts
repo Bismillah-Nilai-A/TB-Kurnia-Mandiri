@@ -17,6 +17,7 @@ import {
   getEffectivePrice,
   isNegoInvalid,
   muatDataPos,
+  loadMidtransSnapScript,
   buatTransaksiMidtrans,
   simpanTransaksiKeDatabase,
   prosesPenukaranKeDatabase,
@@ -88,6 +89,7 @@ export function useTransaksi() {
 
   useEffect(() => {
     fetchData();
+    loadMidtransSnapScript().catch(() => {});
   }, [fetchData]);
 
   // Keranjang Belanja Helpers
@@ -194,6 +196,61 @@ export function useTransaksi() {
     setStrukTrx(fullStruk);
   };
 
+  const openSnapPopup = async (snapState: SnapModalState) => {
+    let handledSuccess = false;
+    try {
+      await loadMidtransSnapScript();
+      if (!window.snap || typeof window.snap.pay !== "function") {
+        setSnapModal(snapState);
+        return;
+      }
+      setSnapModal(null);
+      window.snap.pay(snapState.token, {
+        onSuccess: async (result) => {
+          handledSuccess = true;
+          setSubmitting(true);
+          try {
+            await finalizeTransactionToDB({
+              noNota: snapState.orderId,
+              statusBayar: "lunas",
+              jumlahDibayar: snapState.total,
+              sisaTagihan: 0,
+              refGateway: result?.transaction_id || snapState.token,
+            });
+            setSnapModal(null);
+          } catch (err) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "Gagal menyimpan transaksi setelah pembayaran Midtrans."
+            );
+          } finally {
+            setSubmitting(false);
+          }
+        },
+        onPending: () => {
+          setSnapModal(snapState);
+          setSubmitting(false);
+        },
+        onError: (result) => {
+          setError(
+            result?.status_message ||
+              "Pembayaran Midtrans gagal diproses. Silakan coba lagi."
+          );
+          setSnapModal(snapState);
+          setSubmitting(false);
+        },
+        onClose: () => {
+          if (handledSuccess) return;
+          setSnapModal(snapState);
+          setSubmitting(false);
+        },
+      });
+    } catch {
+      setSnapModal(snapState);
+    }
+  };
+
   const handleCheckoutPOS = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -258,7 +315,7 @@ export function useTransaksi() {
           cart,
         });
 
-        setSnapModal({
+        await openSnapPopup({
           orderId: noNota,
           total: cartTotal,
           token: data.token,
@@ -480,6 +537,7 @@ export function useTransaksi() {
     filteredProducts,
     filteredTransactions,
     handleCheckoutPOS,
+    openSnapPopup,
     finalizeTransactionToDB,
     handleProsesPenukaran,
     handleTolakPenukaran,

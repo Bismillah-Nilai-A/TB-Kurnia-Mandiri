@@ -22,7 +22,7 @@ import {
   INITIAL_TAGIHAN_PEMASOK,
   fetchAllBarangData,
   simpanBarangKeDatabase,
-  hapusBarangDariDatabase,
+  toggleStatusBarangDiDatabase,
   simpanMutasiKeDatabase,
   simpanRestokKeDatabase,
   ubahStatusRestokDiDatabase,
@@ -41,7 +41,9 @@ export function useBarang() {
   >("katalog");
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("SEMUA");
-  const [filterStok, setFilterStok] = useState<"semua" | "menipis">("semua");
+  const [filterStok, setFilterStok] = useState<
+    "semua" | "menipis" | "aktif" | "nonaktif"
+  >("semua");
   const [items, setItems] = useState<BarangRow[]>(INITIAL_KATALOG);
   const [mutasiList, setMutasiList] = useState<MutasiJoined[]>(INITIAL_MUTASI);
   const [restokList, setRestokList] = useState<RestokJoined[]>(INITIAL_RESTOK);
@@ -128,10 +130,14 @@ export function useBarang() {
   ];
 
   const filtered = items.filter((item) => {
+    const isNonaktif = item.status === "nonaktif";
     const matchCategory =
       selectedCategory === "SEMUA" || item.kategori === selectedCategory;
     const matchStok =
-      filterStok === "semua" || item.stok <= item.stok_minimum;
+      filterStok === "semua" ||
+      (filterStok === "menipis" && !isNonaktif && item.stok <= item.stok_minimum) ||
+      (filterStok === "aktif" && !isNonaktif) ||
+      (filterStok === "nonaktif" && isNonaktif);
     const q = search.toLowerCase();
     const matchSearch =
       item.nama.toLowerCase().includes(q) ||
@@ -195,21 +201,22 @@ export function useBarang() {
     }
   };
 
-  const handleDeleteBarang = async (item: BarangRow) => {
-    if (
-      !window.confirm(
-        `Hapus barang "${item.kode_barang} - ${item.nama}" dari katalog?`
-      )
-    )
-      return;
-
+  const handleToggleStatusBarang = async (
+    item: BarangRow
+  ): Promise<"aktif" | "nonaktif" | null> => {
+    setSubmitting(true);
+    setError(null);
     try {
-      await hapusBarangDariDatabase(item);
+      const nextStatus = await toggleStatusBarangDiDatabase(item);
       await fetchAllData();
+      return nextStatus;
     } catch (err) {
       setError(
-        `Tidak dapat menghapus barang karena sudah memiliki riwayat transaksi/mutasi (${err instanceof Error ? err.message : ""})`
+        `Gagal mengubah status barang (${err instanceof Error ? err.message : ""})`
       );
+      return null;
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -426,7 +433,9 @@ export function useBarang() {
     0
   );
   const lowStockItems = items.filter(
-    (i) => Number(i.stok) <= Number(i.stok_minimum)
+    (i) =>
+      i.status !== "nonaktif" &&
+      Number(i.stok) <= Number(i.stok_minimum)
   );
 
   return {
@@ -473,7 +482,7 @@ export function useBarang() {
     openAddModal,
     openEditModal,
     handleSaveBarang,
-    handleDeleteBarang,
+    handleToggleStatusBarang,
     handleSaveMutasi,
     handleSaveRestok,
     handleUbahStatusRestok,

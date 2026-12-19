@@ -11,6 +11,7 @@ import {
   Input,
   Label,
   CustomSelect,
+  CustomDatePicker,
   TablePagination,
 } from "@/components/ui";
 import {
@@ -57,20 +58,19 @@ export function PengirimDaftarCard({
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="border-b border-[#E2E8F0] flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-          <CardTitle>Saring Penugasan Berdasarkan Tanggal &amp; Status</CardTitle>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5 w-full items-center">
-          <div className="flex items-center gap-2">
-            <Input
-              id="wf-kur-tgl"
-              type="date"
+    <Card>
+      <CardHeader className="border-b border-[#E2E8F0] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <CardTitle>Saring Penugasan Berdasarkan Tanggal &amp; Status</CardTitle>
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto">
+          <div className="flex items-center gap-1.5 w-full sm:w-auto">
+            <CustomDatePicker
               value={filterTanggal}
-              onChange={(e) => setFilterTanggal(e.target.value)}
+              onChange={setFilterTanggal}
               aria-label="Saring tanggal penugasan"
-              className="w-full"
+              placeholder="Semua Tanggal"
+              allowClear
+              alignRight
+              className="w-full sm:w-52"
             />
             {filterTanggal && (
               <Button
@@ -79,7 +79,7 @@ export function PengirimDaftarCard({
                 variant="outline"
                 onClick={() => setFilterTanggal("")}
                 aria-label="Hapus saringan tanggal"
-                className="shrink-0"
+                className="shrink-0 h-11 px-2.5"
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -90,7 +90,7 @@ export function PengirimDaftarCard({
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             aria-label="Saring status penugasan"
-            className="w-full"
+            className="w-full sm:w-52"
           >
             <option value="SEMUA">Semua Status</option>
             <option value="belum_dikirim">Menunggu Dikirim</option>
@@ -537,14 +537,14 @@ export function PengirimProsesCard({
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        <Card>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+        <Card className="h-full flex flex-col">
           <CardHeader className="border-b border-[#E2E8F0]">
             <CardTitle>
               1. Pemeriksaan Kelengkapan &amp; Muat Kendaraan
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-4 sm:p-6 flex flex-col gap-4">
+          <CardContent className="p-4 sm:p-6 flex flex-col gap-4 flex-1">
             <p className="text-sm text-[#475569]">
               Periksa kelengkapan barang di gudang sebelum dimuat ke kendaraan
               dan berangkat menuju lokasi pelanggan.
@@ -613,13 +613,13 @@ export function PengirimProsesCard({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="h-full flex flex-col">
           <CardHeader className="border-b border-[#E2E8F0]">
             <CardTitle>
               2. Serah Terima &amp; Pemeriksaan Pelanggan di Lokasi
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-4 sm:p-6 flex flex-col gap-5">
+          <CardContent className="p-4 sm:p-6 flex flex-col gap-5 flex-1">
             <form
               onSubmit={async (e) => {
                 e.preventDefault();

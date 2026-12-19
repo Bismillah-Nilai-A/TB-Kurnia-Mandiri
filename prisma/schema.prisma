@@ -164,6 +164,7 @@ model Barang {
   isi_per_satuan_beli Decimal  @default(1) @db.Decimal(10, 2)
   harga_beli          Decimal  @default(0) @db.Decimal(12, 2)
   harga_modal         Decimal  @default(0) @db.Decimal(12, 2)
+  status              String   @default("aktif") @db.VarChar(15)
   created_at          DateTime @default(now()) @db.Timestamptz(6)
 
   satuan_barang        satuan_barang[]

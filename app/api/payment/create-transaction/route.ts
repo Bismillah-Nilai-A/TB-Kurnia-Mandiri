@@ -44,11 +44,28 @@ export async function POST(request: Request) {
       })
     );
 
+    const defaultVaQrisPayments = [
+      "gopay",
+      "other_qris",
+      "bca_va",
+      "bni_va",
+      "bri_va",
+      "echannel",
+      "permata_va",
+      "cimb_va",
+      "other_va",
+    ];
+    const requestedPayments = Array.isArray(body.enabled_payments)
+      ? body.enabled_payments.filter((p: unknown): p is string => typeof p === "string" && p.length > 0)
+      : [];
+
     const midtransPayload: Record<string, unknown> = {
       transaction_details: {
         order_id: String(orderId),
         gross_amount: grossAmount,
       },
+      enabled_payments:
+        requestedPayments.length > 0 ? requestedPayments : defaultVaQrisPayments,
       customer_details: {
         first_name:
           body.customer_details?.first_name ||

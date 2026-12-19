@@ -576,15 +576,15 @@ export function PengirimDetailBuktiCard({
     buktiUrl?.startsWith("data:image") || buktiUrl?.startsWith("http");
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-      <Card>
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+      <Card className="h-full flex flex-col">
         <CardHeader className="border-b border-[#E2E8F0] flex flex-wrap flex-row items-center justify-between gap-2">
           <CardTitle>
             Informasi Pengiriman ({item.transaksi?.no_nota || "-"})
           </CardTitle>
           <StatusBadge status={item.status} />
         </CardHeader>
-        <CardContent className="p-4 sm:p-6 flex flex-col gap-2.5 text-sm break-words">
+        <CardContent className="p-4 sm:p-6 flex flex-col gap-2.5 text-sm break-words flex-1">
           <div>
             <strong>Pemesan:</strong>{" "}
             {item.transaksi?.pelanggan?.nama || item.detail_penerima} (
@@ -621,11 +621,11 @@ export function PengirimDetailBuktiCard({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="h-full flex flex-col">
         <CardHeader className="border-b border-[#E2E8F0]">
           <CardTitle>Pratinjau Bukti Foto Serah Terima</CardTitle>
         </CardHeader>
-        <CardContent className="p-4 sm:p-6">
+        <CardContent className="p-4 sm:p-6 flex-1">
           {isImage && buktiUrl ? (
             <div className="flex flex-col gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}

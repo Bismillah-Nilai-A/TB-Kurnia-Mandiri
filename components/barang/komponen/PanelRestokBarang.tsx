@@ -28,6 +28,8 @@ interface PanelRestokBarangProps {
   setShowRestokModal?: (val: boolean) => void;
   handleUbahStatusRestok?: (r: RestokJoined, nextStatus: string) => void;
   onBukaBayarPemasok?: (pesananId?: string) => void;
+  selectedPesananId?: string;
+  onSelectPesananId?: (id: string) => void;
   onOpenPenerimaan?: (pesananId?: string) => void;
   onOpenRetur?: (pesananId?: string) => void;
   readOnly?: boolean;
@@ -36,6 +38,8 @@ interface PanelRestokBarangProps {
 export function PanelRestokBarang({
   pesananList = [],
   onBukaBayarPemasok,
+  selectedPesananId,
+  onSelectPesananId,
   onOpenPenerimaan,
   onOpenRetur,
   readOnly = false,
@@ -44,8 +48,19 @@ export function PanelRestokBarang({
   const [poPageSize, setPoPageSize] = useState(5);
   const [filterStatusBarang, setFilterStatusBarang] = useState("SEMUA");
   const [filterStatusBayar, setFilterStatusBayar] = useState("SEMUA");
-  const [detailPesanan, setDetailPesanan] =
-    useState<PesananPembelianAdminRow | null>(null);
+  const [internalDetailId, setInternalDetailId] = useState("");
+  const activeDetailId =
+    selectedPesananId !== undefined ? selectedPesananId : internalDetailId;
+  const setDetailId = (id: string) => {
+    if (onSelectPesananId) {
+      onSelectPesananId(id);
+    } else {
+      setInternalDetailId(id);
+    }
+  };
+  const detailPesanan = activeDetailId
+    ? pesananList.find((p) => p.id_pesanan === activeDetailId) || null
+    : null;
 
   useEffect(() => {
     setPoPage(1);
@@ -54,7 +69,7 @@ export function PanelRestokBarang({
   useEffect(() => {
     if (!detailPesanan) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDetailPesanan(null);
+      if (e.key === "Escape") setDetailId("");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -80,38 +95,44 @@ export function PanelRestokBarang({
       );
       return (
         <div className="flex flex-col gap-5 print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDetailPesanan(null)}
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Kembali ke Laporan Pesanan</span>
-              </Button>
-              <StatusBadge status={detailPesanan.status_barang} />
-              <StatusBadge status={detailPesanan.status_bayar} />
+          {!onSelectPesananId && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDetailId("")}
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Kembali ke Laporan Pesanan</span>
+                </Button>
+                <StatusBadge status={detailPesanan.status_barang} />
+                <StatusBadge status={detailPesanan.status_bayar} />
+              </div>
+              {detailPesanan.sisa_tagihan > 0 && onBukaBayarPemasok && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    const id = detailPesanan.id_pesanan;
+                    setDetailId("");
+                    onBukaBayarPemasok(id);
+                  }}
+                >
+                  Bayar Tagihan Pemasok
+                </Button>
+              )}
             </div>
-            {detailPesanan.sisa_tagihan > 0 && onBukaBayarPemasok && (
-              <Button
-                type="button"
-                onClick={() => {
-                  const id = detailPesanan.id_pesanan;
-                  setDetailPesanan(null);
-                  onBukaBayarPemasok(id);
-                }}
-              >
-                Bayar Tagihan Pemasok
-              </Button>
-            )}
-          </div>
+          )}
 
           <Card>
             <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
               <CardTitle>
                 Ringkasan Pesanan {detailPesanan.no_pesanan}
               </CardTitle>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge status={detailPesanan.status_barang} />
+                <StatusBadge status={detailPesanan.status_bayar} />
+              </div>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
               <div className="flex flex-col gap-1.5">
@@ -494,7 +515,7 @@ export function PanelRestokBarang({
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => setDetailPesanan(p)}
+                            onClick={() => setDetailId(p.id_pesanan)}
                           >
                             Rincian Pesanan
                           </Button>

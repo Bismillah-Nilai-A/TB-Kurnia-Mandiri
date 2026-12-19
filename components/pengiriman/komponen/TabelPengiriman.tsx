@@ -34,6 +34,8 @@ interface TabelPengirimanProps {
   isAdmin?: boolean;
   isKasir?: boolean;
   canProcessFieldActions?: boolean;
+  selectedKendalaId?: string;
+  onSelectKendalaId?: (id: string) => void;
   search?: string;
   onSearchChange?: (val: string) => void;
   filterStatus?: string;
@@ -56,6 +58,8 @@ export function TabelPengiriman({
   isAdmin = false,
   isKasir = false,
   canProcessFieldActions = true,
+  selectedKendalaId,
+  onSelectKendalaId,
   search = "",
   onSearchChange,
   filterStatus = "SEMUA",
@@ -75,9 +79,21 @@ export function TabelPengiriman({
 
   const [kendalaPage, setKendalaPage] = useState(1);
   const [kendalaPageSize, setKendalaPageSize] = useState(5);
-  const [detailKendala, setDetailKendala] = useState<LaporanKendalaRow | null>(
-    null
-  );
+  const [internalDetailKendalaId, setInternalDetailKendalaId] = useState("");
+  const activeDetailKendalaId =
+    selectedKendalaId !== undefined
+      ? selectedKendalaId
+      : internalDetailKendalaId;
+  const setDetailKendalaId = (id: string) => {
+    if (onSelectKendalaId) {
+      onSelectKendalaId(id);
+    } else {
+      setInternalDetailKendalaId(id);
+    }
+  };
+  const detailKendala = activeDetailKendalaId
+    ? kendalaList.find((k) => k.id === activeDetailKendalaId) || null
+    : null;
 
   useEffect(() => {
     setKirimPage(1);
@@ -90,7 +106,7 @@ export function TabelPengiriman({
   useEffect(() => {
     if (!detailKendala) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDetailKendala(null);
+      if (e.key === "Escape") setDetailKendalaId("");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -389,7 +405,7 @@ export function TabelPengiriman({
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => setDetailKendala(k)}
+                              onClick={() => setDetailKendalaId(k.id)}
                             >
                               Rincian Kendala
                             </Button>
@@ -415,6 +431,120 @@ export function TabelPengiriman({
       </Card>
   );
 
+  if (isAdmin && detailKendala) {
+    const krm = list.find((l) => l.id === detailKendala.pengiriman_id);
+    const kurirNama =
+      krm?.pengirim?.nama ||
+      pengirimList.find((d) => d.id === krm?.pengguna_id)?.nama ||
+      "Petugas";
+    const isImg =
+      krm?.foto_bukti_url?.startsWith("data:image") ||
+      krm?.foto_bukti_url?.startsWith("http");
+
+    return (
+      <div className="flex flex-col gap-5">
+        {!onSelectKendalaId && (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDetailKendalaId("")}
+            >
+              Kembali
+            </Button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+          <Card className="h-full flex flex-col">
+            <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
+              <CardTitle>
+                Rincian Kendala Pengiriman (
+                {krm?.transaksi?.no_nota ||
+                  detailKendala.pengiriman_id.slice(0, 8)}
+                )
+              </CardTitle>
+              <StatusBadge status={krm?.status || "gagal"} />
+            </CardHeader>
+            <CardContent className="flex-1 flex flex-col gap-3 text-sm">
+              <div>
+                <span className="font-semibold text-[#1E293B]">
+                  Waktu Dilaporkan:{" "}
+                </span>
+                <span className="text-[#475569]">
+                  {new Date(detailKendala.created_at).toLocaleString("id-ID")}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold text-[#1E293B]">
+                  Petugas Pengirim:{" "}
+                </span>
+                <span className="text-[#475569]">{kurirNama}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-[#1E293B]">
+                  Pelanggan &amp; Tujuan:{" "}
+                </span>
+                <span className="text-[#475569]">
+                  {krm?.detail_penerima ||
+                    krm?.transaksi?.pelanggan?.nama ||
+                    "-"}{" "}
+                  - {krm?.alamat_tujuan || "-"}
+                </span>
+              </div>
+              {krm?.ringkasan_barang && (
+                <div>
+                  <span className="font-semibold text-[#1E293B]">
+                    Muatan Barang:{" "}
+                  </span>
+                  <span className="text-[#475569]">
+                    {krm.ringkasan_barang}
+                  </span>
+                </div>
+              )}
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 flex flex-col gap-1.5 mt-auto">
+                <div className="text-xs font-semibold text-[#1E293B]">
+                  Jenis Kendala: {detailKendala.jenis_kendala}
+                </div>
+                <p className="text-sm text-[#475569]">
+                  {detailKendala.deskripsi}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="h-full flex flex-col">
+            <CardHeader>
+              <CardTitle>Bukti Foto Kendala Lapangan</CardTitle>
+            </CardHeader>
+            <CardContent className="flex-1 flex flex-col justify-between gap-3">
+              {isImg && krm?.foto_bukti_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={krm.foto_bukti_url}
+                  alt="Bukti dokumentasi kendala lapangan"
+                  className="max-h-72 w-full rounded-lg border border-[#E2E8F0] object-contain bg-[#F8FAFC]"
+                />
+              ) : (
+                <div className="flex-1 min-h-[180px] rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] flex flex-col items-center justify-center p-6 text-center gap-2">
+                  <Camera className="w-7 h-7 text-[#94A3B8]" />
+                  <p className="text-xs font-medium text-[#64748B]">
+                    {krm?.foto_bukti_url
+                      ? krm.foto_bukti_url
+                      : "Belum ada foto kendala lapangan"}
+                  </p>
+                </div>
+              )}
+              <p className="text-xs text-[#64748B]">
+                Dokumentasi lapangan dari petugas {kurirNama}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       {isAdmin ? (
@@ -427,124 +557,6 @@ export function TabelPengiriman({
           {kendalaCard}
         </>
       )}
-
-      {detailKendala && (() => {
-        const krm = list.find((l) => l.id === detailKendala.pengiriman_id);
-        const kurirNama =
-          krm?.pengirim?.nama ||
-          pengirimList.find((d) => d.id === krm?.pengguna_id)?.nama ||
-          "Petugas";
-        const isImg =
-          krm?.foto_bukti_url?.startsWith("data:image") ||
-          krm?.foto_bukti_url?.startsWith("http");
-
-        return (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-rincian-kendala-title"
-            className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-          >
-            <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0]">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2
-                    id="modal-rincian-kendala-title"
-                    className="font-bold text-[#1E293B] text-base"
-                  >
-                    Rincian Kendala Pengiriman (
-                    {krm?.transaksi?.no_nota || detailKendala.pengiriman_id.slice(0, 8)}
-                    )
-                  </h2>
-                  <StatusBadge status={krm?.status || "gagal"} />
-                </div>
-                <button
-                  type="button"
-                  aria-label="Tutup rincian kendala"
-                  onClick={() => setDetailKendala(null)}
-                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#1E293B] cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="p-6 flex flex-col gap-4 text-sm">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                  <div>
-                    <div className="text-xs text-[#64748B]">
-                      Waktu Dilaporkan
-                    </div>
-                    <div className="font-semibold text-[#1E293B]">
-                      {new Date(detailKendala.created_at).toLocaleString(
-                        "id-ID"
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-[#64748B]">
-                      Petugas Pengirim
-                    </div>
-                    <div className="font-semibold text-[#1E293B]">
-                      {kurirNama}
-                    </div>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <div className="text-xs text-[#64748B]">
-                      Pelanggan &amp; Alamat Tujuan
-                    </div>
-                    <div className="font-semibold text-[#1E293B]">
-                      {krm?.detail_penerima ||
-                        krm?.transaksi?.pelanggan?.nama ||
-                        "-"}{" "}
-                      - {krm?.alamat_tujuan || "-"}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-[#E2E8F0] p-4 flex flex-col gap-1.5">
-                  <div className="text-xs font-semibold text-[#64748B]">
-                    Jenis &amp; Deskripsi Kendala
-                  </div>
-                  <div className="font-bold text-[#1E293B]">
-                    {detailKendala.jenis_kendala}
-                  </div>
-                  <p className="text-sm text-[#334155]">
-                    {detailKendala.deskripsi}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-[#E2E8F0] p-4 flex flex-col gap-2">
-                  <div className="text-xs font-semibold text-[#64748B]">
-                    Dokumentasi Lapangan
-                  </div>
-                  {isImg && krm?.foto_bukti_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={krm.foto_bukti_url}
-                      alt="Bukti dokumentasi kendala lapangan"
-                      className="max-h-64 w-auto rounded-lg border border-[#E2E8F0] object-contain"
-                    />
-                  ) : (
-                    <p className="text-xs text-[#64748B]">
-                      {krm?.foto_bukti_url
-                        ? `Lampiran: ${krm.foto_bukti_url}`
-                        : `Belum ada foto dokumentasi lapangan dari ${kurirNama}.`}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex justify-end pt-2 border-t border-[#E2E8F0]">
-                  <Button
-                    variant="outline"
-                    onClick={() => setDetailKendala(null)}
-                  >
-                    Tutup
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
     </>
   );
 }

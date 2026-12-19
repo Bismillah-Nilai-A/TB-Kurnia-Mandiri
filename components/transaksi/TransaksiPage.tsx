@@ -13,6 +13,8 @@ import {
   ReceiptText,
   CheckCircle2,
   ClipboardList,
+  Plus,
+  Printer,
 } from "lucide-react";
 import { useSessionUser } from "@/lib/use-session-user";
 import { useTransaksi } from "./use-transaksi";
@@ -84,6 +86,7 @@ export function TransaksiPage() {
     filteredProducts,
     filteredTransactions,
     handleCheckoutPOS,
+    openSnapPopup,
     finalizeTransactionToDB,
     handleProsesPenukaran,
     handleTolakPenukaran,
@@ -108,7 +111,8 @@ export function TransaksiPage() {
 
   useEffect(() => {
     setPenukaranDetail({ open: false, item: null });
-  }, [activeMode]);
+    setStrukTrx(null);
+  }, [activeMode, setStrukTrx]);
 
   const totalOmzetFiltered = filteredTransactions.reduce(
     (acc, t) => acc + Number(t.total || 0),
@@ -130,6 +134,7 @@ export function TransaksiPage() {
         : { crumb: "Transaksi Penjualan", title: "Transaksi Penjualan" };
 
   const inPenukaranDetail = activeMode === "penukaran" && penukaranDetail.open;
+  const inStrukView = Boolean(strukTrx);
 
   return (
     <div className="flex flex-col gap-6">
@@ -142,30 +147,55 @@ export function TransaksiPage() {
       <PageHeader
         crumbs={
           isAdmin
-            ? [
-                { label: "Pemantauan Toko" },
-                { label: "Riwayat Transaksi" },
-              ]
-            : inPenukaranDetail
+            ? inStrukView
               ? [
-                  { label: "Penjualan & Kasir" },
-                  { label: "Penukaran Barang" },
-                  { label: "Detail Transaksi Asal" },
+                  { label: "Pemantauan Toko" },
+                  { label: "Riwayat Transaksi" },
+                  { label: "Struk Transaksi" },
                 ]
               : [
-                  { label: "Penjualan & Kasir" },
-                  { label: kasirMeta.crumb },
+                  { label: "Pemantauan Toko" },
+                  { label: "Riwayat Transaksi" },
                 ]
+            : inStrukView
+              ? [
+                  { label: "Penjualan & Kasir" },
+                  { label: "Riwayat Transaksi" },
+                  { label: "Struk Transaksi" },
+                ]
+              : inPenukaranDetail
+                ? [
+                    { label: "Penjualan & Kasir" },
+                    { label: "Penukaran Barang" },
+                    { label: "Detail Transaksi Asal" },
+                  ]
+                : [
+                    { label: "Penjualan & Kasir" },
+                    { label: kasirMeta.crumb },
+                  ]
         }
         title={
-          isAdmin
-            ? "Riwayat Transaksi"
-            : inPenukaranDetail
-              ? "Detail Transaksi Asal"
-              : kasirMeta.title
+          inStrukView
+            ? "Struk Transaksi"
+            : isAdmin
+              ? "Riwayat Transaksi"
+              : inPenukaranDetail
+                ? "Detail Transaksi Asal"
+                : kasirMeta.title
         }
         actions={
-          isAdmin ? (
+          inStrukView ? (
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <Button variant="outline" onClick={() => setStrukTrx(null)}>
+                <ArrowLeft className="w-4 h-4" />
+                <span>Kembali</span>
+              </Button>
+              <Button onClick={() => window.print()}>
+                <Printer className="w-4 h-4" />
+                <span>Cetak Ulang Struk (Thermal)</span>
+              </Button>
+            </div>
+          ) : isAdmin ? (
             <Button onClick={handleExportRekapCSV}>
               <Download className="w-4 h-4" />
               <span>Ekspor Rekap ke Excel</span>
@@ -178,6 +208,13 @@ export function TransaksiPage() {
               <ArrowLeft className="w-4 h-4" />
               <span>Kembali</span>
             </Button>
+          ) : activeMode === "penukaran" ? (
+            <Button
+              onClick={() => setPenukaranDetail({ open: true, item: null })}
+            >
+              <Plus className="w-4 h-4" />
+              <span>Proses Penukaran Baru</span>
+            </Button>
           ) : activeMode === "pos" ? (
             <Button variant="outline" asChild>
               <Link href="/transaksi?mode=riwayat">
@@ -189,7 +226,7 @@ export function TransaksiPage() {
         }
       />
 
-      {activeMode === "riwayat" && (
+      {activeMode === "riwayat" && !inStrukView && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
           <Card className="p-5 flex flex-col justify-between gap-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2.5">
@@ -262,7 +299,7 @@ export function TransaksiPage() {
         </div>
       )}
 
-      {activeMode === "pos" && !isAdmin && (
+      {!inStrukView && activeMode === "pos" && !isAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch pb-6 print:hidden">
           <KatalogPos
             searchProduk={searchProduk}
@@ -304,7 +341,8 @@ export function TransaksiPage() {
         </div>
       )}
 
-      {activeMode === "penukaran" &&
+      {!inStrukView &&
+        activeMode === "penukaran" &&
         !isAdmin &&
         (penukaranDetail.open ? (
           <DetailTransaksiAsalCard
@@ -329,7 +367,7 @@ export function TransaksiPage() {
           />
         ))}
 
-      {activeMode === "riwayat" && (
+      {!inStrukView && activeMode === "riwayat" && (
         <TabelRiwayatTransaksi
           isAdmin={isAdmin}
           searchTrx={searchTrx}
@@ -349,6 +387,11 @@ export function TransaksiPage() {
       <ModalStrukTransaksi
         snapModal={snapModal}
         setSnapModal={setSnapModal}
+        onOpenSnapPopup={() => {
+          if (snapModal) {
+            void openSnapPopup(snapModal);
+          }
+        }}
         submitting={submitting}
         setSubmitting={setSubmitting}
         finalizeTransactionToDB={finalizeTransactionToDB}
