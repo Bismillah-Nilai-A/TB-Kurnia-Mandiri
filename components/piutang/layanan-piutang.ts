@@ -367,16 +367,39 @@ export async function kirimPengingatPiutangDB(
   const namaPelanggan = tagihan.pelanggan?.nama || "Pelanggan";
   const sisa = Number(tagihan.sisa_tagihan).toLocaleString("id-ID");
   const pesan = `Pengingat tagihan CV Kurnia Mandiri untuk ${namaPelanggan} atas nota ${tagihan.no_nota} sebesar Rp ${sisa}.`;
+  const hasPhone = Boolean(tagihan.pelanggan?.kontak?.trim());
 
-  await supabase.from("notifikasi").insert({
-    jenis: "pengingat_piutang",
-    penerima: tagihan.pelanggan?.kontak || "muhamadirfan.mi966@gmail.com",
-    saluran: tagihan.pelanggan?.kontak ? "whatsapp" : "email",
-    pesan,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
-  });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
+  const { data: insertedNotif } = await supabase
+    .from("notifikasi")
+    .insert({
+      jenis: "pengingat_piutang",
+      penerima: tagihan.pelanggan?.kontak || "muhamadirfan.mi966@gmail.com",
+      saluran: hasPhone ? "whatsapp" : "email",
+      pesan,
+      status_kirim: "pending",
+      waktu: new Date().toISOString(),
+    })
+    .select("id_notifikasi")
+    .maybeSingle();
+
+  let sentDirectly = false;
+  try {
+    const cronRes = await fetch("/api/cron/notifikasi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        insertedNotif?.id_notifikasi
+          ? { id_notifikasi: insertedNotif.id_notifikasi }
+          : {}
+      ),
+    });
+    if (cronRes.ok) {
+      const cronData = (await cronRes.json()) as { sent?: number };
+      sentDirectly = Number(cronData.sent || 0) > 0;
+    }
+  } catch {
+    // Abaikan error jaringan; fallback ditangani di bawah
+  }
 
   await logAktivitas({
     modul: "Piutang",
@@ -384,9 +407,15 @@ export async function kirimPengingatPiutangDB(
     dataSesudah: {
       no_nota: tagihan.no_nota,
       sisa_tagihan: tagihan.sisa_tagihan,
+      sent_via_gateway: sentDirectly,
     },
   });
 
+  if (hasPhone && sentDirectly) {
+    return `Pengingat piutang nota ${tagihan.no_nota} (${namaPelanggan}) berhasil dikirim via WhatsApp (Fonnte).`;
+  }
+
+  // Fallback ke wa.me jika Fonnte belum dikonfigurasi atau gagal mengirim otomatis
   if (tagihan.pelanggan?.kontak && typeof window !== "undefined") {
     const digits = tagihan.pelanggan.kontak.replace(/\D/g, "");
     const phone = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
