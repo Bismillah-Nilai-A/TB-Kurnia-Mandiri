@@ -13,6 +13,7 @@ export interface TablePaginationProps {
   onPageSizeChange?: (size: number) => void;
   pageSizeOptions?: number[];
   itemLabel?: string;
+  showPageJump?: boolean;
   className?: string;
 }
 
@@ -24,6 +25,7 @@ export function TablePagination({
   onPageSizeChange,
   pageSizeOptions = [10, 25, 50],
   itemLabel = "data",
+  showPageJump = false,
   className,
 }: TablePaginationProps) {
   const jumpInputId = useId();
@@ -169,8 +171,8 @@ export function TablePagination({
             </button>
           </div>
 
-          {/* Input lompat halaman khusus jika total data > 100 */}
-          {totalItems > 100 && (
+          {/* Input lompat halaman opsional jika diaktifkan */}
+          {showPageJump && totalItems > 100 && (
             <form
               onSubmit={handleJumpSubmit}
               className="inline-flex items-center gap-1.5 pl-0 sm:pl-2 sm:border-l sm:border-[#E2E8F0]"

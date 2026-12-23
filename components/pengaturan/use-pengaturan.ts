@@ -9,6 +9,7 @@ import {
   muatSemuaPengaturan,
   simpanPengaturanSistemSupabase,
   tambahPenggunaBaruSupabase,
+  updatePenggunaSupabase,
   ubahRolePenggunaSupabase,
   resetPasswordPenggunaSupabase,
   ubahStatusPenggunaSupabase,
@@ -28,13 +29,11 @@ export function usePengaturan() {
 
   const [notifEnabled, setNotifEnabled] = useState(true);
   const [saluranNotif, setSaluranNotif] = useState<"email" | "whatsapp">(
-    "email"
+    "whatsapp"
   );
-  const [penerimaNotif, setPenerimaNotif] = useState(
-    "muhamadirfan.mi966@gmail.com"
-  );
+  const [penerimaNotif, setPenerimaNotif] = useState("");
   const [notifDetail, setNotifDetail] = useState(
-    "Email Resend (onboarding@resend.dev) + Outbox pg_cron"
+    "WhatsApp Fonnte + Email Resend cadangan"
   );
   const [penyediaGateway, setPenyediaGateway] = useState("midtrans");
   const [kunciApi, setKunciApi] = useState("SB-Mid-server-****-7O5s");
@@ -45,11 +44,15 @@ export function usePengaturan() {
 
   const [users, setUsers] = useState<UserRow[]>(DEFAULT_USERS);
   const [showUserModal, setShowUserModal] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
   const [userForm, setUserForm] = useState({
     nama: "",
     username: "",
     password: "",
+    email: "",
+    no_whatsapp: "",
     role: "kasir" as Role,
+    status: "aktif" as StatusAkun,
   });
 
   const [logs, setLogs] = useState<LogRow[]>(DEFAULT_LOGS);
@@ -63,11 +66,10 @@ export function usePengaturan() {
       if (data.settings) {
         setNotifEnabled(data.settings.notifikasi);
         setSaluranNotif(
-          (data.settings.saluran_notifikasi as "email" | "whatsapp") || "email"
+          (data.settings.saluran_notifikasi as "email" | "whatsapp") ||
+            "whatsapp"
         );
-        setPenerimaNotif(
-          data.settings.penerima_notifikasi || "muhamadirfan.mi966@gmail.com"
-        );
+        setPenerimaNotif(data.settings.penerima_notifikasi || "");
         setNotifDetail(data.settings.notifikasi_detail || "");
         setPenyediaGateway(data.settings.penyedia_gateway || "midtrans");
         setKunciApi(data.settings.kunci_api || "SB-Mid-server-****-7O5s");
@@ -85,6 +87,12 @@ export function usePengaturan() {
   useEffect(() => {
     fetchAllSettings();
   }, [fetchAllSettings]);
+
+  useEffect(() => {
+    if (activeTab !== "pengguna") {
+      setShowUserModal(false);
+    }
+  }, [activeTab]);
 
   const handleSaveSystemSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,17 +118,66 @@ export function usePengaturan() {
     }
   };
 
+  const openCreateUserPage = () => {
+    setEditingUser(null);
+    setUserForm({
+      nama: "",
+      username: "",
+      password: "",
+      email: "",
+      no_whatsapp: "",
+      role: "kasir",
+      status: "aktif",
+    });
+    setError(null);
+    setShowUserModal(true);
+  };
+
+  const openEditUserPage = (u: UserRow) => {
+    setEditingUser(u);
+    setUserForm({
+      nama: u.nama,
+      username: u.username,
+      password: "",
+      email: u.email || "",
+      no_whatsapp: u.no_whatsapp || "",
+      role: u.role as Role,
+      status: (u.status as StatusAkun) || "aktif",
+    });
+    setError(null);
+    setShowUserModal(true);
+  };
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      const cleanUsername = await tambahPenggunaBaruSupabase(userForm);
-      setShowUserModal(false);
-      setUserForm({ nama: "", username: "", password: "", role: "kasir" });
-      setMessage(`Akun @${cleanUsername} berhasil dibuat.`);
+      if (editingUser) {
+        const safeForm =
+          editingUser.username === "admin"
+            ? { ...userForm, role: "admin" as Role, status: "aktif" as StatusAkun }
+            : userForm;
+        const cleanUsername = await updatePenggunaSupabase(editingUser, safeForm);
+        setShowUserModal(false);
+        setEditingUser(null);
+        setMessage(`Akun @${cleanUsername} berhasil diperbarui.`);
+      } else {
+        const cleanUsername = await tambahPenggunaBaruSupabase(userForm);
+        setShowUserModal(false);
+        setMessage(`Akun @${cleanUsername} berhasil dibuat.`);
+      }
+      setUserForm({
+        nama: "",
+        username: "",
+        password: "",
+        email: "",
+        no_whatsapp: "",
+        role: "kasir",
+        status: "aktif",
+      });
       await fetchAllSettings();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal membuat akun");
+      setError(err instanceof Error ? err.message : "Gagal menyimpan akun");
     }
   };
 
@@ -146,16 +203,29 @@ export function usePengaturan() {
     }
   };
 
-  const handleResetPassword = async (u: UserRow) => {
-    const newPass = window.prompt(
-      `Masukkan password baru untuk akun @${u.username}:`,
-      `${u.username}123`
-    );
-    if (!newPass) return;
+  const handleResetPassword = async (
+    u: UserRow,
+    newPass: string
+  ): Promise<boolean> => {
+    setError(null);
+    if (!newPass.trim() || newPass.trim().length < 6) {
+      setError("Kata sandi baru minimal 6 karakter.");
+      return false;
+    }
 
-    const err = await resetPasswordPenggunaSupabase(u, newPass);
-    if (!err) {
-      setMessage(`Password untuk @${u.username} berhasil direset.`);
+    try {
+      const err = await resetPasswordPenggunaSupabase(u, newPass.trim());
+      if (err) {
+        setError(err.message || "Gagal mengatur ulang kata sandi.");
+        return false;
+      }
+      setMessage(`Kata sandi untuk @${u.username} berhasil diperbarui.`);
+      return true;
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Gagal mengatur ulang kata sandi."
+      );
+      return false;
     }
   };
 
@@ -229,6 +299,9 @@ export function usePengaturan() {
     users,
     showUserModal,
     setShowUserModal,
+    editingUser,
+    openCreateUserPage,
+    openEditUserPage,
     userForm,
     setUserForm,
     logs,

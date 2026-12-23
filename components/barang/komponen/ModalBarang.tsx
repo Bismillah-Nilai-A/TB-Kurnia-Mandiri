@@ -4,22 +4,14 @@ import { Button, Input, Label, CustomSelect } from "@/components/ui";
 import { X, Printer } from "lucide-react";
 import {
   type BarangRow,
-  type FormBarangState,
   type FormMutasiState,
   type FormRestokState,
-  renderCode128SVG,
 } from "../layanan-barang";
+import { BarcodeGraphic } from "./KasirBatasStokDanBarcode";
 
 interface ModalBarangProps {
   items: BarangRow[];
   submitting: boolean;
-  // Modal Tambah / Edit Barang
-  showModal: boolean;
-  setShowModal: (val: boolean) => void;
-  editingItem: BarangRow | null;
-  formData: FormBarangState;
-  setFormData: React.Dispatch<React.SetStateAction<FormBarangState>>;
-  handleSaveBarang: (e: React.FormEvent) => Promise<void>;
   // Modal Mutasi
   showMutasiModal: boolean;
   setShowMutasiModal: (val: boolean) => void;
@@ -40,12 +32,6 @@ interface ModalBarangProps {
 export function ModalBarang({
   items,
   submitting,
-  showModal,
-  setShowModal,
-  editingItem,
-  formData,
-  setFormData,
-  handleSaveBarang,
   showMutasiModal,
   setShowMutasiModal,
   mutasiForm,
@@ -60,204 +46,7 @@ export function ModalBarang({
   setBarcodeItem,
 }: ModalBarangProps) {
   return (
-    <>
-      {/* MODAL TAMBAH / EDIT BARANG */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-bold text-gray-900">
-                {editingItem
-                  ? `Ubah Barang (${editingItem.kode_barang})`
-                  : "Tambah Barang Baru"}
-              </h3>
-              <button
-                onClick={() => setShowModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveBarang} className="flex flex-col gap-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label>Kode Barang</Label>
-                  <Input
-                    placeholder="Contoh: A089"
-                    value={formData.kode_barang}
-                    onChange={(e) =>
-                      setFormData({ ...formData, kode_barang: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-                <div>
-                  <Label>Kategori</Label>
-                  <Input
-                    placeholder="Contoh: Material Dasar"
-                    value={formData.kategori}
-                    onChange={(e) =>
-                      setFormData({ ...formData, kategori: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label>Nama Barang</Label>
-                  <Input
-                    placeholder="Masukkan nama lengkap barang"
-                    value={formData.nama}
-                    onChange={(e) =>
-                      setFormData({ ...formData, nama: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-                <div>
-                  <Label>Barcode (Code 128 / EAN)</Label>
-                  <Input
-                    placeholder="Contoh: 899202600089"
-                    value={formData.barcode}
-                    onChange={(e) =>
-                      setFormData({ ...formData, barcode: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <Label>Satuan Pembelian</Label>
-                  <Input
-                    placeholder="Sak / Dus / Truck"
-                    value={formData.satuan_pembelian}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        satuan_pembelian: e.target.value,
-                      })
-                    }
-                    required
-                  />
-                </div>
-                <div>
-                  <Label>Isi per Satuan Beli</Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    value={formData.isi_per_satuan_beli}
-                    onChange={(e) => {
-                      const isi = e.target.value;
-                      const beliNum = Number(formData.harga_beli) || 0;
-                      const isiNum = Math.max(1, Number(isi) || 1);
-                      const modalUnit = Math.round(beliNum / isiNum);
-                      setFormData({
-                        ...formData,
-                        isi_per_satuan_beli: isi,
-                        harga: beliNum
-                          ? String(Math.round(modalUnit * 1.3))
-                          : formData.harga,
-                      });
-                    }}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label>Satuan Jual Dasar</Label>
-                  <Input
-                    placeholder="Pcs / Sak / Batang"
-                    value={formData.satuan}
-                    onChange={(e) =>
-                      setFormData({ ...formData, satuan: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label>Harga Beli Pemasok (Rp)</Label>
-                  <Input
-                    type="number"
-                    placeholder="50000"
-                    value={formData.harga_beli}
-                    onChange={(e) => {
-                      const beli = e.target.value;
-                      const isiNum = Math.max(
-                        1,
-                        Number(formData.isi_per_satuan_beli) || 1
-                      );
-                      const modalUnit = beli
-                        ? Math.round(Number(beli) / isiNum)
-                        : 0;
-                      const jualOtomatis = beli
-                        ? String(Math.round(modalUnit * 1.3))
-                        : formData.harga;
-                      setFormData({
-                        ...formData,
-                        harga_beli: beli,
-                        harga: jualOtomatis,
-                      });
-                    }}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label>Harga Jual Awal (Rp) [+30%]</Label>
-                  <Input
-                    type="number"
-                    placeholder="65000"
-                    value={formData.harga}
-                    onChange={(e) =>
-                      setFormData({ ...formData, harga: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label>Stok Terkini</Label>
-                  <Input
-                    type="number"
-                    value={formData.stok}
-                    onChange={(e) =>
-                      setFormData({ ...formData, stok: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-                <div>
-                  <Label>Stok Minimum</Label>
-                  <Input
-                    type="number"
-                    value={formData.stok_min}
-                    onChange={(e) =>
-                      setFormData({ ...formData, stok_min: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t mt-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setShowModal(false)}
-                >
-                  Batal
-                </Button>
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? "Menyimpan..." : "Simpan Barang"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL INPUT MUTASI BARANG MASUK / KELUAR */}
+    <>      {/* MODAL INPUT MUTASI BARANG MASUK / KELUAR */}
       {showMutasiModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl flex flex-col gap-4">
@@ -543,19 +332,11 @@ export function ModalBarang({
               </p>
               {/* Visualisasi Garis Barcode */}
               <div className="my-2 px-3 py-2 bg-white border border-gray-200 rounded flex flex-col items-center">
-                <div className="flex items-center justify-center gap-[2px] h-12">
-                  {renderCode128SVG(
-                    barcodeItem.barcode || barcodeItem.kode_barang
-                  ).map((seg) => (
-                    <span
-                      key={seg.key}
-                      className={`${
-                        seg.color === "black" ? "bg-black" : "bg-white"
-                      } h-full inline-block`}
-                      style={{ width: `${seg.width}px` }}
-                    />
-                  ))}
-                </div>
+                <BarcodeGraphic
+                  value={barcodeItem.barcode || barcodeItem.kode_barang}
+                  height={48}
+                  barScale={2}
+                />
                 <span className="font-mono text-xs tracking-widest text-gray-800 mt-1">
                   {barcodeItem.barcode || barcodeItem.kode_barang}
                 </span>

@@ -1,14 +1,11 @@
 "use client";
 
-import { Button, Input, Label, CustomSelect } from "@/components/ui";
+import { Button, Input, Label } from "@/components/ui";
 import { X, Printer } from "lucide-react";
-import type { JenisPelanggan } from "@/lib/types";
 import type {
-  PelangganRow,
   PiutangTransaksi,
   KasbonJoined,
   KwitansiBayarState,
-  PelangganFormState,
 } from "../layanan-piutang";
 
 interface ModalPiutangPelangganProps {
@@ -27,12 +24,6 @@ interface ModalPiutangPelangganProps {
   alasanPenolakan: string;
   setAlasanPenolakan: (val: string) => void;
   onTolakKasbon: (e: React.FormEvent) => void;
-  showPelangganModal: boolean;
-  setShowPelangganModal: (val: boolean) => void;
-  editingPelanggan: PelangganRow | null;
-  pelangganForm: PelangganFormState;
-  setPelangganForm: (val: PelangganFormState) => void;
-  onSavePelanggan: (e: React.FormEvent) => void;
   kwitansiBayar: KwitansiBayarState | null;
   setKwitansiBayar: (val: KwitansiBayarState | null) => void;
 }
@@ -53,12 +44,6 @@ export function ModalPiutangPelanggan({
   alasanPenolakan,
   setAlasanPenolakan,
   onTolakKasbon,
-  showPelangganModal,
-  setShowPelangganModal,
-  editingPelanggan,
-  pelangganForm,
-  setPelangganForm,
-  onSavePelanggan,
   kwitansiBayar,
   setKwitansiBayar,
 }: ModalPiutangPelangganProps) {
@@ -215,119 +200,11 @@ export function ModalPiutangPelanggan({
         </div>
       )}
 
-      {/* MODAL TAMBAH / EDIT PELANGGAN */}
-      {showPelangganModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl flex flex-col gap-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-bold text-gray-900">
-                {editingPelanggan
-                  ? "Ubah Data Pelanggan"
-                  : "Tambah Pelanggan Baru"}
-              </h3>
-              <button
-                onClick={() => setShowPelangganModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form
-              onSubmit={onSavePelanggan}
-              className="flex flex-col gap-3"
-            >
-              <div>
-                <Label>Nama Pelanggan / Perusahaan</Label>
-                <Input
-                  placeholder="Contoh: PT Maju Jaya Konstruksi"
-                  value={pelangganForm.nama}
-                  onChange={(e) =>
-                    setPelangganForm({ ...pelangganForm, nama: e.target.value })
-                  }
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label>Jenis Pelanggan</Label>
-                  <CustomSelect
-                    value={pelangganForm.jenis}
-                    onChange={(e) =>
-                      setPelangganForm({
-                        ...pelangganForm,
-                        jenis: e.target.value as JenisPelanggan,
-                      })
-                    }
-                    aria-label="Jenis pelanggan"
-                    className="w-full mt-1"
-                  >
-                    <option value="proyek">Proyek / Kontraktor</option>
-                    <option value="perorangan">Perorangan</option>
-                  </CustomSelect>
-                </div>
-                <div>
-                  <Label>No. Telepon / WA</Label>
-                  <Input
-                    placeholder="0812..."
-                    value={pelangganForm.kontak}
-                    onChange={(e) =>
-                      setPelangganForm({
-                        ...pelangganForm,
-                        kontak: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <div>
-                <Label>Alamat Lengkap</Label>
-                <Input
-                  placeholder="Alamat proyek / rumah..."
-                  value={pelangganForm.alamat}
-                  onChange={(e) =>
-                    setPelangganForm({
-                      ...pelangganForm,
-                      alamat: e.target.value,
-                    })
-                  }
-                />
-              </div>
-              <div>
-                <Label>Batas Maksimal Kasbon (Rp)</Label>
-                <Input
-                  type="number"
-                  value={pelangganForm.batas_kasbon}
-                  onChange={(e) =>
-                    setPelangganForm({
-                      ...pelangganForm,
-                      batas_kasbon: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setShowPelangganModal(false)}
-                >
-                  Batal
-                </Button>
-                <Button type="submit" disabled={submitting}>
-                  Simpan Pelanggan
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* MODAL CETAK BUKTI PEMBAYARAN PIUTANG (BYR-05) */}
       {kwitansiBayar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:static print:bg-white print:p-0">
-          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl flex flex-col gap-4 print:shadow-none">
-            <div className="font-mono text-xs border border-dashed border-gray-400 p-4 rounded flex flex-col gap-2">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl flex flex-col gap-4 print:shadow-none print:max-w-none print:w-[80mm] print:p-2">
+            <div className="font-mono text-xs border border-dashed border-gray-400 p-4 rounded flex flex-col gap-2 print:border-none print:p-0">
               <div className="text-center border-b border-dashed pb-2">
                 <p className="font-bold text-sm">CV KURNIA MANDIRI</p>
                 <p className="text-xs text-gray-500">

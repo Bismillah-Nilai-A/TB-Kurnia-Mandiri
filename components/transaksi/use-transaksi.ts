@@ -17,17 +17,23 @@ import {
   getEffectivePrice,
   isNegoInvalid,
   muatDataPos,
+  loadMidtransSnapScript,
   buatTransaksiMidtrans,
   simpanTransaksiKeDatabase,
   prosesPenukaranKeDatabase,
   tolakPenukaranDiDatabase,
 } from "./layanan-transaksi";
-import { downloadExcelCSV } from "../laporan/layanan-laporan";
+import {
+  downloadExcelCSV,
+  formatIsoDateCell,
+} from "@/lib/excel-export";
 
 export function useTransaksi() {
   const [mode, setMode] = useState<"pos" | "penukaran" | "riwayat">("pos");
   const [searchTrx, setSearchTrx] = useState("");
   const [activeTab, setActiveTab] = useState("Semua");
+  const [periodeFilter, setPeriodeFilter] = useState("SEMUA");
+  const [pelangganFilter, setPelangganFilter] = useState("SEMUA");
 
   const [transactions, setTransactions] = useState<TransaksiRow[]>(
     FALLBACK_TRANSACTIONS
@@ -67,22 +73,23 @@ export function useTransaksi() {
       setPelangganList(data.pelangganList);
       setPenukaranList(data.penukaranList);
 
-      if (!selectedPelangganId && data.pelangganList.length > 0) {
+      if (data.pelangganList.length > 0) {
         const umum =
           data.pelangganList.find((p) =>
             p.nama.toLowerCase().includes("umum")
           ) || data.pelangganList[0];
-        setSelectedPelangganId(umum.id);
+        setSelectedPelangganId((prev) => prev || umum.id);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat data POS");
     } finally {
       setLoading(false);
     }
-  }, [selectedPelangganId]);
+  }, []);
 
   useEffect(() => {
     fetchData();
+    loadMidtransSnapScript().catch(() => {});
   }, [fetchData]);
 
   // Keranjang Belanja Helpers
@@ -189,6 +196,61 @@ export function useTransaksi() {
     setStrukTrx(fullStruk);
   };
 
+  const openSnapPopup = async (snapState: SnapModalState) => {
+    let handledSuccess = false;
+    try {
+      await loadMidtransSnapScript();
+      if (!window.snap || typeof window.snap.pay !== "function") {
+        setSnapModal(snapState);
+        return;
+      }
+      setSnapModal(null);
+      window.snap.pay(snapState.token, {
+        onSuccess: async (result) => {
+          handledSuccess = true;
+          setSubmitting(true);
+          try {
+            await finalizeTransactionToDB({
+              noNota: snapState.orderId,
+              statusBayar: "lunas",
+              jumlahDibayar: snapState.total,
+              sisaTagihan: 0,
+              refGateway: result?.transaction_id || snapState.token,
+            });
+            setSnapModal(null);
+          } catch (err) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "Gagal menyimpan transaksi setelah pembayaran Midtrans."
+            );
+          } finally {
+            setSubmitting(false);
+          }
+        },
+        onPending: () => {
+          setSnapModal(snapState);
+          setSubmitting(false);
+        },
+        onError: (result) => {
+          setError(
+            result?.status_message ||
+              "Pembayaran Midtrans gagal diproses. Silakan coba lagi."
+          );
+          setSnapModal(snapState);
+          setSubmitting(false);
+        },
+        onClose: () => {
+          if (handledSuccess) return;
+          setSnapModal(snapState);
+          setSubmitting(false);
+        },
+      });
+    } catch {
+      setSnapModal(snapState);
+    }
+  };
+
   const handleCheckoutPOS = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -253,7 +315,7 @@ export function useTransaksi() {
           cart,
         });
 
-        setSnapModal({
+        await openSnapPopup({
           orderId: noNota,
           total: cartTotal,
           token: data.token,
@@ -298,11 +360,29 @@ export function useTransaksi() {
   const filteredTransactions = transactions.filter((t) => {
     const statusInfo = STATUS_MAP[t.status_bayar] || STATUS_MAP.menunggu;
     const matchTab = activeTab === "Semua" || statusInfo.label === activeTab;
+    const matchPel =
+      pelangganFilter === "SEMUA" ||
+      String(t.pelanggan_id || "") === pelangganFilter;
+    let matchPeriode = true;
+    if (periodeFilter !== "SEMUA") {
+      const trxTime = new Date(t.tanggal).getTime();
+      const now = new Date();
+      if (periodeFilter === "7_HARI") {
+        matchPeriode = trxTime >= now.getTime() - 7 * 24 * 60 * 60 * 1000;
+      } else if (periodeFilter === "30_HARI") {
+        matchPeriode = trxTime >= now.getTime() - 30 * 24 * 60 * 60 * 1000;
+      } else if (periodeFilter === "BULAN_INI") {
+        const d = new Date(t.tanggal);
+        matchPeriode =
+          d.getMonth() === now.getMonth() &&
+          d.getFullYear() === now.getFullYear();
+      }
+    }
     const customerName = t.pelanggan?.nama || "Pelanggan Umum";
     const matchSearch =
       t.no_nota.toLowerCase().includes(searchTrx.toLowerCase()) ||
       customerName.toLowerCase().includes(searchTrx.toLowerCase());
-    return matchTab && matchSearch;
+    return matchTab && matchPel && matchPeriode && matchSearch;
   });
 
   const handleProsesPenukaran = async (args: {
@@ -344,13 +424,22 @@ export function useTransaksi() {
   };
 
   const handleTolakPenukaran = async (
-    penukaran: PenukaranRow,
-    alasanPenolakan: string
+    penukaran: PenukaranRow | null,
+    alasanPenolakan: string,
+    fallbackTransaksiId?: string
   ) => {
     setSubmitting(true);
     setError(null);
     try {
-      await tolakPenukaranDiDatabase(penukaran, alasanPenolakan);
+      const trx = fallbackTransaksiId
+        ? transactions.find((t) => t.id === fallbackTransaksiId)
+        : undefined;
+      await tolakPenukaranDiDatabase(
+        penukaran,
+        alasanPenolakan,
+        fallbackTransaksiId,
+        trx?.no_nota
+      );
       await fetchData();
     } catch (err) {
       setError(
@@ -364,7 +453,7 @@ export function useTransaksi() {
 
   const handleExportRekapCSV = () => {
     const headers = [
-      "No Nota",
+      "No. Nota",
       "Tanggal",
       "Pelanggan",
       "Metode Bayar",
@@ -375,15 +464,27 @@ export function useTransaksi() {
     ];
     const rows = filteredTransactions.map((t) => [
       t.no_nota,
-      new Date(t.tanggal).toLocaleString("id-ID"),
+      formatIsoDateCell(t.tanggal),
       t.pelanggan?.nama || "Pelanggan Umum",
       t.jenis_pembayaran.toUpperCase(),
       Number(t.total),
       Number(t.jumlah_dibayar),
       Number(t.sisa_tagihan),
-      t.status_bayar.toUpperCase(),
+      t.status_bayar === "sebagian"
+        ? "BAYAR SEBAGIAN"
+        : t.status_bayar === "menunggu"
+          ? "BELUM LUNAS"
+          : t.status_bayar.toUpperCase(),
     ]);
-    downloadExcelCSV("Rekap_Transaksi_Penjualan", headers, rows);
+    downloadExcelCSV("Rekap_Transaksi_Penjualan", headers, rows, {
+      sheetName: "Riwayat Transaksi",
+      title: "CV Kurnia Mandiri - Rekap Transaksi Penjualan",
+      subtitle: `Diunduh: ${new Date().toLocaleDateString("id-ID")} | Total: ${rows.length} nota`,
+      summary: {
+        label: "TOTAL TRANSAKSI",
+        sumColumnIndices: [4, 5, 6],
+      },
+    });
   };
 
   return {
@@ -393,6 +494,10 @@ export function useTransaksi() {
     setSearchTrx,
     activeTab,
     setActiveTab,
+    periodeFilter,
+    setPeriodeFilter,
+    pelangganFilter,
+    setPelangganFilter,
     transactions,
     barangList,
     pelangganList,
@@ -432,6 +537,7 @@ export function useTransaksi() {
     filteredProducts,
     filteredTransactions,
     handleCheckoutPOS,
+    openSnapPopup,
     finalizeTransactionToDB,
     handleProsesPenukaran,
     handleTolakPenukaran,

@@ -113,6 +113,8 @@ export type Database = {
           nama: string;
           username: string;
           password: string;
+          email?: string | null;
+          no_whatsapp?: string | null;
           role: Role;
           status: StatusAkun;
           created_at: string;
@@ -122,6 +124,8 @@ export type Database = {
           nama: string;
           username: string;
           password: string;
+          email?: string | null;
+          no_whatsapp?: string | null;
           role: Role;
           status?: StatusAkun;
           created_at?: string;
@@ -131,6 +135,8 @@ export type Database = {
           nama?: string;
           username?: string;
           password?: string;
+          email?: string | null;
+          no_whatsapp?: string | null;
           role?: Role;
           status?: StatusAkun;
           created_at?: string;
@@ -383,6 +389,7 @@ export type Database = {
           isi_per_satuan_beli: number;
           harga_beli: number;
           harga_modal: number;
+          status?: StatusAkun;
           created_at: string;
         };
         Insert: {
@@ -399,6 +406,7 @@ export type Database = {
           isi_per_satuan_beli?: number;
           harga_beli?: number;
           harga_modal?: number;
+          status?: StatusAkun;
           created_at?: string;
         };
         Update: {
@@ -415,6 +423,7 @@ export type Database = {
           isi_per_satuan_beli?: number;
           harga_beli?: number;
           harga_modal?: number;
+          status?: StatusAkun;
           created_at?: string;
         };
       };

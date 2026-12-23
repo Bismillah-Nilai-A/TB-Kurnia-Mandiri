@@ -17,7 +17,6 @@ export const ROLE_PERMISSIONS: Record<Role, string[]> = {
     "/transaksi",
     "/piutang",
     "/pengiriman",
-    "/laporan",
     "/pengaturan",
   ],
   kasir: ["/dashboard", "/barang", "/transaksi", "/piutang", "/pengiriman"],

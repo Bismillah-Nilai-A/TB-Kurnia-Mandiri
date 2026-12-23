@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const bcrypt = require("bcryptjs");
 const { PrismaClient } = require("@prisma/client");
 
 // Muat .env dan .env.local
@@ -249,14 +250,20 @@ async function main() {
     }
   }
 
-  // 3. Insert Pengguna
-  await prisma.$executeRawUnsafe(`
-    INSERT INTO "pengguna" (id, nama, username, password, role, status) VALUES
-    ('a0000000-0000-0000-0000-000000000001', 'Irfan (Owner / Admin)', 'admin', 'admin123', 'admin', 'aktif'),
-    ('a0000000-0000-0000-0000-000000000002', 'Cynthia Bella (Kasir)', 'kasir', 'kasir123', 'kasir', 'aktif'),
-    ('a0000000-0000-0000-0000-000000000004', 'Rafly Romeo (Pengirim)', 'pengirim', 'pengirim123', 'pengirim', 'aktif')
-    ON CONFLICT (username) DO NOTHING;
-  `);
+  // 3. Insert Pengguna (password disimpan sebagai hash bcrypt)
+  const adminHash = await bcrypt.hash("admin123", 10);
+  const kasirHash = await bcrypt.hash("kasir123", 10);
+  const pengirimHash = await bcrypt.hash("pengirim123", 10);
+  await prisma.$executeRawUnsafe(
+    `INSERT INTO "pengguna" (id_pengguna, nama, username, password, role, status) VALUES
+    ('a0000000-0000-0000-0000-000000000001', 'Irfan (Owner / Admin)', 'admin', $1, 'admin', 'aktif'),
+    ('a0000000-0000-0000-0000-000000000002', 'Cynthia Bella (Kasir)', 'kasir', $2, 'kasir', 'aktif'),
+    ('a0000000-0000-0000-0000-000000000004', 'Rafly Romeo (Pengirim)', 'pengirim', $3, 'pengirim', 'aktif')
+    ON CONFLICT (username) DO NOTHING;`,
+    adminHash,
+    kasirHash,
+    pengirimHash
+  );
 
   // 4. Insert Pelanggan (termasuk Pelanggan Umum)
   await prisma.$executeRawUnsafe(`

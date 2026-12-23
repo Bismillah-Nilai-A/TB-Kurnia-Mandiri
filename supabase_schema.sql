@@ -42,6 +42,8 @@ CREATE TABLE pengguna (
     nama VARCHAR(50) NOT NULL,
     username VARCHAR(20) UNIQUE NOT NULL,
     password VARCHAR(100) NOT NULL,
+    email VARCHAR(100),
+    no_whatsapp VARCHAR(20),
     role VARCHAR(10) NOT NULL DEFAULT 'kasir' CHECK (role IN ('admin', 'kasir', 'pengirim')),
     status VARCHAR(10) NOT NULL DEFAULT 'aktif' CHECK (status IN ('aktif', 'nonaktif')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -97,6 +99,7 @@ CREATE TABLE barang (
     isi_per_satuan_beli NUMERIC(10,2) NOT NULL DEFAULT 1,
     harga_beli NUMERIC(12,2) NOT NULL DEFAULT 0,
     harga_modal NUMERIC(12,2) NOT NULL DEFAULT 0,
+    status VARCHAR(15) NOT NULL DEFAULT 'aktif' CHECK (status IN ('aktif', 'nonaktif')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -468,10 +471,10 @@ CREATE POLICY "Unggah objek bukti-pengiriman" ON storage.objects
 -- ==============================================================================
 
 -- 5.1 Data Pengguna (3 Aktor sesuai Use Case & Activity Diagram: Admin/Pemilik, Kasir, Pengirim)
-INSERT INTO pengguna (id_pengguna, nama, username, password, role, status) VALUES
-('a0000000-0000-0000-0000-000000000001', 'Arif Muhamad (Owner)', 'admin', 'admin123', 'admin', 'aktif'),
-('a0000000-0000-0000-0000-000000000002', 'Cynthia Bella (Kasir)', 'kasir', 'kasir123', 'kasir', 'aktif'),
-('a0000000-0000-0000-0000-000000000004', 'Rafly Romeo (Pengirim)', 'pengirim', 'pengirim123', 'pengirim', 'aktif');
+INSERT INTO pengguna (id_pengguna, nama, username, password, email, no_whatsapp, role, status) VALUES
+('a0000000-0000-0000-0000-000000000001', 'Arif Muhamad (Owner)', 'admin', '$2b$10$4yeon0VLHSbUMFGfPlQqquG2dHFMJWLTE6ZS2q4bECY8ArYwkNsfS', 'muhamadirfan.mi966@gmail.com', NULL, 'admin', 'aktif'),
+('a0000000-0000-0000-0000-000000000002', 'Cynthia Bella (Kasir)', 'kasir', '$2b$10$biQMYjWL.myYHmwTCxr8sOHEciCTSp.nAM8LVZgd2pLi6CY8.7Un.', NULL, NULL, 'kasir', 'aktif'),
+('a0000000-0000-0000-0000-000000000004', 'Rafly Romeo (Pengirim)', 'pengirim', '$2b$10$BxLTTz3CBv/4TavlXGHXDOJ9ZJ9ohqZI5j5sH1UiXis0iTgCxDLoa', NULL, NULL, 'pengirim', 'aktif');
 
 -- 5.2 Data Pelanggan
 INSERT INTO pelanggan (id_pelanggan, nama, jenis, kontak, alamat, batas_kasbon, status_kasbon) VALUES

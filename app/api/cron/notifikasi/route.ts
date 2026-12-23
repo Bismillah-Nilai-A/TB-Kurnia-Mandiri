@@ -6,7 +6,7 @@ import type { NotificationChannel, NotificationType } from "@/lib/types";
 /**
  * Route Handler Outbox Notifikasi (D16 / Q3 - dipicu oleh Supabase pg_cron + pg_net)
  * Mengambil baris tabel `notifikasi` yang berstatus `pending` / `antri` / `gagal`
- * dan mencoba mengirimkannya kembali melalui Resend Email / WhatsApp.
+ * dan mengirimkannya melalui Resend Email atau Fonnte WhatsApp.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -17,12 +17,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { data: pendingList, error } = await supabase
+    let targetId: string | null = null;
+    try {
+      const body = (await req.json()) as { id_notifikasi?: unknown };
+      if (typeof body?.id_notifikasi === "string" && body.id_notifikasi.trim()) {
+        targetId = body.id_notifikasi.trim();
+      }
+    } catch {
+      // Request tanpa body JSON diproses sebagai batch cron normal
+    }
+
+    let query = supabase
       .from("notifikasi")
       .select("*")
-      .in("status_kirim", ["pending", "antri", "gagal"])
-      .order("waktu", { ascending: true })
-      .limit(20);
+      .in("status_kirim", ["pending", "antri", "gagal"]);
+
+    if (targetId) {
+      query = query.eq("id_notifikasi", targetId);
+    } else {
+      query = query.order("waktu", { ascending: true }).limit(20);
+    }
+
+    const { data: pendingList, error } = await query;
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });

@@ -1,17 +1,34 @@
 import { supabase, logAktivitas } from "@/lib/supabase";
+import {
+  kirimNotifikasiKePenggunaAtauPeran,
+  kirimNotifikasiKePeran,
+} from "@/lib/notif-penerima";
 import type { Database, StatusPengiriman } from "@/lib/types";
+
+export type PengirimanItemDetail = {
+  id_detail_transaksi: string;
+  jumlah: number;
+  nama_satuan: string;
+  nama_barang: string;
+};
 
 export type PengirimanRow =
   Database["public"]["Tables"]["pengiriman"]["Row"] & {
     id: string;
     transaksi?: {
       no_nota: string;
-      pelanggan?: { nama: string; alamat: string | null } | null;
+      pelanggan?: {
+        nama: string;
+        kontak?: string | null;
+        alamat: string | null;
+      } | null;
+      detail_transaksi?: PengirimanItemDetail[];
     } | null;
     pengirim?: { nama: string; username: string } | null;
     // Properti turunan kompatibilitas untuk komponen UI
     detail_penerima?: string | null;
     nama_penerima_aktual?: string | null;
+    ringkasan_barang?: string;
     foto_bukti_nama?: string | null;
     foto_bukti_mime?: string | null;
     alasan_retur?: string | null;
@@ -113,7 +130,15 @@ export async function fetchAllPengirimanData(): Promise<{
       .select(
         `
         *,
-        transaksi:transaksi_id(no_nota, pelanggan:pelanggan_id(nama, alamat)),
+        transaksi:transaksi_id(
+          no_nota,
+          pelanggan:pelanggan_id(nama, kontak, alamat),
+          detail_transaksi(
+            id_detail_transaksi,
+            jumlah,
+            satuan_barang:satuan_barang_id(nama_satuan, barang:barang_id(nama))
+          )
+        ),
         pengirim:pengguna_id(nama, username)
       `
       )
@@ -144,6 +169,23 @@ export async function fetchAllPengirimanData(): Promise<{
     const trx = (raw.transaksi as Record<string, unknown>) || null;
     const plg = (trx?.pelanggan as Record<string, unknown>) || null;
     const pgr = (raw.pengirim as Record<string, unknown>) || null;
+    const rawDet = Array.isArray(trx?.detail_transaksi)
+      ? (trx.detail_transaksi as Array<Record<string, unknown>>)
+      : [];
+    const detailItems: PengirimanItemDetail[] = rawDet.map((d) => {
+      const sb = (d.satuan_barang as Record<string, unknown>) || null;
+      const brg = (sb?.barang as Record<string, unknown>) || null;
+      return {
+        id_detail_transaksi: String(d.id_detail_transaksi || ""),
+        jumlah: Number(d.jumlah || 0),
+        nama_satuan: sb?.nama_satuan ? String(sb.nama_satuan) : "Pcs",
+        nama_barang: brg?.nama ? String(brg.nama) : "Barang",
+      };
+    });
+    const ringkasanBarang =
+      detailItems
+        .map((it) => `${it.jumlah} ${it.nama_satuan} ${it.nama_barang}`)
+        .join(", ") || "Muatan sesuai nota transaksi";
     const labelPenerima = plg?.nama
       ? `${String(plg.nama)}${trx?.no_nota ? ` (${String(trx.no_nota)})` : ""}`
       : trx?.no_nota
@@ -171,9 +213,11 @@ export async function fetchAllPengirimanData(): Promise<{
             pelanggan: plg
               ? {
                   nama: String(plg.nama),
+                  kontak: plg.kontak ? String(plg.kontak) : null,
                   alamat: plg.alamat ? String(plg.alamat) : null,
                 }
               : null,
+            detail_transaksi: detailItems,
           }
         : null,
       pengirim: pgr
@@ -184,6 +228,7 @@ export async function fetchAllPengirimanData(): Promise<{
         : null,
       detail_penerima: labelPenerima,
       nama_penerima_aktual: plg?.nama ? String(plg.nama) : labelPenerima,
+      ringkasan_barang: ringkasanBarang,
       foto_bukti_nama: raw.foto_bukti_url ? "bukti-penerimaan.jpg" : null,
       foto_bukti_mime: "image/jpeg",
       alasan_retur: raw.alasan_penukaran ? String(raw.alasan_penukaran) : null,
@@ -237,15 +282,12 @@ export async function createDeliveryDB(
   const { error: insErr } = await supabase.from("pengiriman").insert(payload);
   if (insErr) throw insErr;
 
-  await supabase.from("notifikasi").insert({
-    jenis: "notifikasi_other",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
-    pesan: `Penugasan pengiriman baru dibuat ke alamat: ${payload.alamat_tujuan}.`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
+  await kirimNotifikasiKePenggunaAtauPeran({
+    penggunaId: payload.pengguna_id,
+    fallbackRole: "pengirim",
+    jenis: "penugasan_pengiriman",
+    pesan: `Penugasan pengiriman baru untuk Anda ke alamat: ${payload.alamat_tujuan}.`,
   });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
     modul: "Pengiriman",
@@ -332,15 +374,11 @@ export async function updateDeliveryActionDB(params: {
       .eq("id_pengiriman", selectedItem.id_pengiriman || selectedItem.id);
     if (updErr) throw updErr;
 
-    await supabase.from("notifikasi").insert({
-      jenis: "notifikasi_other",
-      penerima: "muhamadirfan.mi966@gmail.com",
-      saluran: "email",
-      pesan: `Pengiriman untuk ${selectedItem.detail_penerima || "Pelanggan"} telah diterima di lokasi tujuan.`,
-      status_kirim: "pending",
-      waktu: new Date().toISOString(),
+    await kirimNotifikasiKePeran({
+      roles: ["kasir", "admin"],
+      jenis: "pengiriman_selesai",
+      pesan: `Pengiriman untuk ${selectedItem.detail_penerima || "Pelanggan"} telah selesai diterima di lokasi tujuan (${selectedItem.alamat_tujuan}).`,
     });
-    fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
     await logAktivitas({
       modul: "Pengiriman",
@@ -365,6 +403,7 @@ export async function updateDeliveryActionDB(params: {
         alasan_penukaran: alasanReturText.trim(),
         ...(fotoDataUrl
           ? {
+              foto_barang_url: fotoDataUrl,
               foto_bukti_url: fotoDataUrl,
             }
           : {}),
@@ -382,15 +421,11 @@ export async function updateDeliveryActionDB(params: {
       });
     }
 
-    await supabase.from("notifikasi").insert({
-      jenis: "notifikasi_other",
-      penerima: "muhamadirfan.mi966@gmail.com",
-      saluran: "email",
+    await kirimNotifikasiKePeran({
+      roles: ["kasir", "admin"],
+      jenis: "kendala_pengiriman",
       pesan: `Pengajuan penukaran barang dicatat dari pengiriman ${selectedItem.detail_penerima || ""}: ${alasanReturText.trim()}`,
-      status_kirim: "pending",
-      waktu: new Date().toISOString(),
     });
-    fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
     await logAktivitas({
       modul: "Pengiriman",
@@ -424,15 +459,11 @@ export async function updateDeliveryActionDB(params: {
       .eq("id_pengiriman", pengirimanId);
     if (updErr) throw updErr;
 
-    await supabase.from("notifikasi").insert({
-      jenis: "notifikasi_other",
-      penerima: "muhamadirfan.mi966@gmail.com",
-      saluran: "email",
+    await kirimNotifikasiKePeran({
+      roles: ["kasir", "admin"],
+      jenis: "kendala_pengiriman",
       pesan: `Laporan kendala pengiriman (${jenisKendala}) pada ${selectedItem.detail_penerima || ""}: ${alasanReturText.trim()}`,
-      status_kirim: "pending",
-      waktu: new Date().toISOString(),
     });
-    fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
     await logAktivitas({
       modul: "Kendala Pengiriman",
@@ -444,4 +475,34 @@ export async function updateDeliveryActionDB(params: {
       },
     });
   }
+}
+
+export async function laporBarangTidakLengkapDB(
+  item: PengirimanRow,
+  catatan?: string
+): Promise<void> {
+  const pengirimanId = item.id_pengiriman || item.id;
+  const deskripsi =
+    catatan?.trim() ||
+    `Barang muatan pada nota ${item.transaksi?.no_nota || "-"} dilaporkan tidak lengkap sebelum berangkat oleh pengirim.`;
+
+  const { error: kdlErr } = await supabase.from("laporan_kendala").insert({
+    pengiriman_id: pengirimanId,
+    jenis_kendala: "Barang Tidak Lengkap",
+    deskripsi,
+    created_at: new Date().toISOString(),
+  });
+  if (kdlErr) throw kdlErr;
+
+  await kirimNotifikasiKePeran({
+    roles: ["kasir", "admin"],
+    jenis: "barang_tidak_lengkap",
+    pesan: `Laporan muatan tidak lengkap dari pengirim (${item.detail_penerima || "-"}): ${deskripsi}`,
+  });
+
+  await logAktivitas({
+    modul: "Pengiriman",
+    aktivitas: `Muatan kurang ${item.transaksi?.no_nota || ""}`.slice(0, 50),
+    dataSesudah: { pengiriman_id: pengirimanId, deskripsi },
+  });
 }

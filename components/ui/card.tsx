@@ -12,16 +12,16 @@ export function Card({ children, className }: { children: ReactNode; className?:
 
 export function CardHeader({ children, className }: { children?: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-col gap-1 border-b border-gray-200/70 px-5 py-4", className)}>
+    <div className={cn("flex flex-col gap-1 border-b border-gray-200/70 px-5 py-3.5", className)}>
       {children}
     </div>
   );
 }
 
-// Judul kartu 22px
+// Judul kartu proporsional
 export function CardTitle({ children, className }: { children?: ReactNode; className?: string }) {
   return (
-    <h3 className={cn("text-xl font-semibold text-gray-900", className)}>
+    <h3 className={cn("text-[17px] font-semibold text-gray-900", className)}>
       {children}
     </h3>
   );

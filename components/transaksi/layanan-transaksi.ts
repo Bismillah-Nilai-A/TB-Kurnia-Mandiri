@@ -1,4 +1,8 @@
 import { supabase, getCurrentUser, logAktivitas } from "@/lib/supabase";
+import {
+  kirimNotifikasiKePenggunaAtauPeran,
+  kirimNotifikasiKePeran,
+} from "@/lib/notif-penerima";
 import type { Database, JenisPembayaran, StatusBayar } from "@/lib/types";
 import {
   type BarangRow as MappedBarangRow,
@@ -12,6 +16,7 @@ export type PelangganRow = Database["public"]["Tables"]["pelanggan"]["Row"] & {
 export type TransaksiRow = Database["public"]["Tables"]["transaksi"]["Row"] & {
   id: string;
   pelanggan?: { nama: string; alamat?: string | null } | null;
+  pengguna?: { nama: string } | null;
   detail_transaksi?: Array<{
     id: string;
     id_detail_transaksi?: string;
@@ -43,6 +48,101 @@ export interface CartItem {
   barang: BarangRow;
   jumlah: number;
   hargaNego: string; // Kosong jika pakai harga jual awal, terisi jika pembeli menawar harga
+}
+
+export interface SnapPayResult {
+  transaction_id?: string;
+  order_id?: string;
+  payment_type?: string;
+  transaction_status?: string;
+  status_message?: string;
+}
+
+export interface SnapPayCallbacks {
+  onSuccess?: (result: SnapPayResult) => void;
+  onPending?: (result: SnapPayResult) => void;
+  onError?: (result: SnapPayResult) => void;
+  onClose?: () => void;
+}
+
+declare global {
+  interface Window {
+    snap?: {
+      pay: (snapToken: string, callbacks?: SnapPayCallbacks) => void;
+    };
+  }
+}
+
+export const MIDTRANS_VA_QRIS_PAYMENTS = [
+  "gopay",
+  "other_qris",
+  "bca_va",
+  "bni_va",
+  "bri_va",
+  "echannel",
+  "permata_va",
+  "cimb_va",
+  "other_va",
+];
+
+let snapScriptPromise: Promise<void> | null = null;
+
+export function loadMidtransSnapScript(): Promise<void> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Midtrans Snap hanya berjalan di browser."));
+  }
+  if (window.snap && typeof window.snap.pay === "function") {
+    return Promise.resolve();
+  }
+  if (snapScriptPromise) {
+    return snapScriptPromise;
+  }
+
+  snapScriptPromise = new Promise((resolve, reject) => {
+    const existing = document.getElementById(
+      "midtrans-snap-script"
+    ) as HTMLScriptElement | null;
+    if (existing) {
+      if (window.snap && typeof window.snap.pay === "function") {
+        resolve();
+        return;
+      }
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener(
+        "error",
+        () => {
+          snapScriptPromise = null;
+          reject(new Error("Gagal memuat skrip Midtrans Snap."));
+        },
+        { once: true }
+      );
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.id = "midtrans-snap-script";
+    script.src = "https://app.sandbox.midtrans.com/snap/snap.js";
+    const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "";
+    if (clientKey) {
+      script.setAttribute("data-client-key", clientKey);
+    }
+    script.async = true;
+    script.onload = () => {
+      if (window.snap && typeof window.snap.pay === "function") {
+        resolve();
+      } else {
+        snapScriptPromise = null;
+        reject(new Error("Objek Midtrans Snap tidak tersedia."));
+      }
+    };
+    script.onerror = () => {
+      snapScriptPromise = null;
+      reject(new Error("Gagal mengunduh skrip Midtrans Snap Sandbox."));
+    };
+    document.body.appendChild(script);
+  });
+
+  return snapScriptPromise;
 }
 
 export interface SnapModalState {
@@ -111,6 +211,7 @@ export async function muatDataPos(): Promise<{
         `
         *,
         pelanggan:pelanggan_id(nama, alamat),
+        pengguna:pengguna_id(nama),
         detail_transaksi(
           id_detail_transaksi, satuan_barang_id, jumlah, harga_awal, harga_nego, harga_satuan, subtotal,
           satuan_barang:satuan_barang_id(
@@ -125,6 +226,7 @@ export async function muatDataPos(): Promise<{
     supabase
       .from("barang")
       .select("*, satuan_barang(*)")
+      .neq("status", "nonaktif")
       .order("kode_barang", { ascending: true }),
     supabase
       .from("pelanggan")
@@ -265,6 +367,7 @@ export async function buatTransaksiMidtrans({
         order_id: noNota,
         gross_amount: Math.round(cartTotal),
       },
+      enabled_payments: MIDTRANS_VA_QRIS_PAYMENTS,
       customer_details: {
         first_name: selectedCustomer?.nama || "Pelanggan Umum",
         phone: selectedCustomer?.kontak || "08123456789",
@@ -435,25 +538,28 @@ export async function simpanTransaksiKeDatabase({
       }
 
       if (stokSesudah <= Number(c.barang.stok_minimum)) {
-        await supabase.from("notifikasi").insert({
+        await kirimNotifikasiKePeran({
+          roles: ["admin"],
           jenis: "stok_hampir_habis",
-          penerima: "muhamadirfan.mi966@gmail.com",
-          saluran: "email",
           pesan: `Stok ${c.barang.kode_barang} - ${c.barang.nama} mencapai batas minimum (Sisa: ${stokSesudah} ${c.barang.satuan_dasar}).`,
-          status_kirim: "pending",
-          waktu: new Date().toISOString(),
         });
       }
     }
   }
 
-  // 4. Jika Kasbon, catat pengajuan kasbon
+  // 4. Jika Kasbon, catat pengajuan kasbon & kirim notifikasi WhatsApp ke Pemilik
   if (jenisPembayaran === "kasbon") {
     await supabase.from("kasbon").insert({
       pelanggan_id: selectedPelangganId,
       transaksi_id: trxHeaderId,
       jumlah_kasbon: cartTotal,
       status: "menunggu",
+    });
+
+    await kirimNotifikasiKePeran({
+      roles: ["admin"],
+      jenis: "pengajuan_kasbon",
+      pesan: `Pengajuan kasbon baru menunggu persetujuan.\nPelanggan: ${selectedCustomer?.nama || "Pelanggan"}\nJumlah Kasbon: Rp ${cartTotal.toLocaleString("id-ID")}\nNo. Nota: ${noNota}`,
     });
   }
 
@@ -467,28 +573,35 @@ export async function simpanTransaksiKeDatabase({
       .limit(1)
       .maybeSingle();
 
+    const tujuanAlamat =
+      alamatKirim.trim() ||
+      selectedCustomer?.alamat ||
+      "Alamat Pelanggan CV Kurnia Mandiri";
+
     await supabase.from("pengiriman").insert({
       transaksi_id: trxHeaderId,
       pengguna_id: driverUser?.id_pengguna || null,
-      alamat_tujuan:
-        alamatKirim.trim() ||
-        selectedCustomer?.alamat ||
-        "Alamat Pelanggan CV Kurnia Mandiri",
+      alamat_tujuan: tujuanAlamat,
       status: "belum_dikirim",
       tanggal_penugasan: new Date().toISOString(),
     });
+
+    await kirimNotifikasiKePenggunaAtauPeran({
+      penggunaId: driverUser?.id_pengguna || null,
+      fallbackRole: "pengirim",
+      jenis: "penugasan_pengiriman",
+      pesan: `Penugasan pengiriman baru untuk nota ${noNota} (${selectedCustomer?.nama || "Pelanggan"}) ke alamat: ${tujuanAlamat}.`,
+    });
   }
 
-  // 6. Catat Outbox Notifikasi Email & Log Aktivitas
-  await supabase.from("notifikasi").insert({
-    jenis: statusBayar === "lunas" ? "pembayaran_lunas" : "transaksi_selesai",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
-    pesan: `Transaksi POS Nota ${noNota} (${selectedCustomer?.nama || "Pelanggan Umum"}) sebesar Rp ${cartTotal.toLocaleString("id-ID")} via ${jenisPembayaran.toUpperCase()} berstatus ${statusBayar.toUpperCase()}.`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
-  });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
+  // 6. Catat Outbox Notifikasi (WhatsApp ke Pemilik / Email cadangan) & Log Aktivitas
+  if (jenisPembayaran !== "kasbon") {
+    await kirimNotifikasiKePeran({
+      roles: ["admin"],
+      jenis: statusBayar === "lunas" ? "pembayaran_lunas" : "transaksi_selesai",
+      pesan: `Transaksi POS Nota ${noNota} (${selectedCustomer?.nama || "Pelanggan Umum"}) sebesar Rp ${cartTotal.toLocaleString("id-ID")} via ${jenisPembayaran.toUpperCase()} berstatus ${statusBayar.toUpperCase()}.`,
+    });
+  }
 
   await logAktivitas({
     modul: "Transaksi POS",
@@ -651,22 +764,45 @@ export async function prosesPenukaranKeDatabase({
 }
 
 export async function tolakPenukaranDiDatabase(
-  penukaran: PenukaranRow,
-  alasanPenolakan: string
+  penukaran: PenukaranRow | null,
+  alasanPenolakan: string,
+  fallbackTransaksiId?: string,
+  fallbackNoNota?: string
 ): Promise<void> {
-  const { error } = await supabase
-    .from("penukaran")
-    .update({
+  if (!alasanPenolakan.trim()) {
+    throw new Error("Alasan penolakan penukaran wajib diisi.");
+  }
+  if (penukaran?.id_penukaran) {
+    const { error } = await supabase
+      .from("penukaran")
+      .update({
+        status: "ditolak",
+        alasan_penolakan: alasanPenolakan.trim(),
+        tanggal_selesai: new Date().toISOString(),
+      })
+      .eq("id_penukaran", penukaran.id_penukaran);
+    if (error) throw error;
+  } else if (fallbackTransaksiId) {
+    const { error } = await supabase.from("penukaran").insert({
+      transaksi_id: fallbackTransaksiId,
       status: "ditolak",
+      alasan_penukaran: "Tidak memenuhi ketentuan penukaran toko",
       alasan_penolakan: alasanPenolakan.trim(),
+      selisih_harga: 0,
+      tanggal_pengajuan: new Date().toISOString(),
       tanggal_selesai: new Date().toISOString(),
-    })
-    .eq("id_penukaran", penukaran.id_penukaran);
-  if (error) throw error;
+    });
+    if (error) throw error;
+  } else {
+    throw new Error("Pilih pengajuan atau nota transaksi asal terlebih dahulu.");
+  }
 
   await logAktivitas({
     modul: "Penukaran Barang",
-    aktivitas: `Tolak penukaran nota ${penukaran.no_nota}`.slice(0, 80),
+    aktivitas: `Tolak penukaran nota ${penukaran?.no_nota || fallbackNoNota || "-"}`.slice(
+      0,
+      80
+    ),
     dataSesudah: { alasan_penolakan: alasanPenolakan.trim() },
   });
 }

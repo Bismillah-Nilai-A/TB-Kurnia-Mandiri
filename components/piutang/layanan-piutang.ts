@@ -1,4 +1,8 @@
 import { supabase, logAktivitas } from "@/lib/supabase";
+import {
+  ambilKontakPenggunaByRole,
+  kirimNotifikasiKePenggunaAtauPeran,
+} from "@/lib/notif-penerima";
 import type { Database, JenisPelanggan, StatusKasbon } from "@/lib/types";
 
 export type PelangganRow = Database["public"]["Tables"]["pelanggan"]["Row"] & {
@@ -31,8 +35,26 @@ export interface KasbonJoined {
   jumlah_kasbon: number;
   status: StatusKasbon;
   alasan_penolakan: string | null;
-  pelanggan?: { nama: string; batas_kasbon: number } | null;
-  transaksi?: { no_nota: string; total: number; sisa_tagihan: number; tanggal?: string } | null;
+  pelanggan?: {
+    nama: string;
+    kontak?: string | null;
+    batas_kasbon: number;
+  } | null;
+  transaksi?: {
+    no_nota: string;
+    total: number;
+    sisa_tagihan: number;
+    tanggal?: string;
+  } | null;
+}
+
+export interface RiwayatBayarPelangganRow {
+  id_pembayaran: string;
+  tanggal: string;
+  no_nota: string;
+  metode: string;
+  referensi: string;
+  nominal: number;
 }
 
 export interface KwitansiBayarState {
@@ -91,7 +113,7 @@ export async function fetchAllPiutangData(): Promise<{
       .select(
         `
         *,
-        pelanggan:pelanggan_id(nama, batas_kasbon),
+        pelanggan:pelanggan_id(nama, kontak, batas_kasbon),
         transaksi:transaksi_id(no_nota, total, sisa_tagihan, tanggal)
       `
       )
@@ -129,6 +151,39 @@ export async function fetchAllPiutangData(): Promise<{
     tagihanList,
     kasbonList,
   };
+}
+
+export async function muatRiwayatBayarPelangganDB(
+  pelangganId: string
+): Promise<RiwayatBayarPelangganRow[]> {
+  if (!pelangganId) return [];
+  const { data, error } = await supabase
+    .from("pembayaran")
+    .select(
+      `
+      id_pembayaran, tanggal, metode, nominal, bukti_transfer_url, referensi_gateway,
+      transaksi:transaksi_id!inner(no_nota, pelanggan_id)
+    `
+    )
+    .eq("transaksi.pelanggan_id", pelangganId)
+    .order("tanggal", { ascending: false })
+    .limit(20);
+
+  if (error || !data) return [];
+
+  return (data as Array<Record<string, unknown>>).map((row) => {
+    const trx = (row.transaksi as Record<string, unknown>) || null;
+    return {
+      id_pembayaran: String(row.id_pembayaran || row.id),
+      tanggal: String(row.tanggal || ""),
+      no_nota: trx?.no_nota ? String(trx.no_nota) : "-",
+      metode: String(row.metode || "tunai").toUpperCase(),
+      referensi: String(
+        row.bukti_transfer_url || row.referensi_gateway || "-"
+      ),
+      nominal: Number(row.nominal || 0),
+    };
+  });
 }
 
 export async function prosesPembayaranPiutangDB(params: {
@@ -206,16 +261,23 @@ export async function setujuiKasbonDB(ksb: KasbonJoined): Promise<void> {
     .eq("id_kasbon", ksb.id_kasbon || ksb.id);
   if (updErr) throw updErr;
 
-  // Catat notifikasi outbox & kirim ke muhamadirfan.mi966@gmail.com
-  await supabase.from("notifikasi").insert({
+  // Cari Kasir pembuat transaksi terkait agar notifikasi tepat sasaran
+  let kasirId: string | null = null;
+  if (ksb.transaksi_id) {
+    const { data: trx } = await supabase
+      .from("transaksi")
+      .select("pengguna_id")
+      .eq("id_transaksi", ksb.transaksi_id)
+      .maybeSingle();
+    kasirId = trx?.pengguna_id ? String(trx.pengguna_id) : null;
+  }
+
+  await kirimNotifikasiKePenggunaAtauPeran({
+    penggunaId: kasirId,
+    fallbackRole: "kasir",
     jenis: "kasbon_disetujui",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
-    pesan: `Pengajuan kasbon (${ksb.pelanggan?.nama || "Pelanggan"}) sebesar Rp ${Number(ksb.jumlah_kasbon).toLocaleString("id-ID")} untuk nota ${ksb.transaksi?.no_nota || "-"} telah DISETUJUI oleh Admin.`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
+    pesan: `Pengajuan kasbon (${ksb.pelanggan?.nama || "Pelanggan"}) sebesar Rp ${Number(ksb.jumlah_kasbon).toLocaleString("id-ID")} untuk nota ${ksb.transaksi?.no_nota || "-"} telah DISETUJUI oleh Pemilik.`,
   });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
     modul: "Kasbon",
@@ -229,16 +291,25 @@ export async function tolakKasbonDB(
   tolakModal: KasbonJoined,
   alasanPenolakan: string
 ): Promise<void> {
+  const alasanClean = alasanPenolakan.trim();
   const { error: updErr } = await supabase
     .from("kasbon")
     .update({
       status: "ditolak",
-      alasan_penolakan: alasanPenolakan.trim(),
+      alasan_penolakan: alasanClean,
     })
     .eq("id_kasbon", tolakModal.id_kasbon || tolakModal.id);
   if (updErr) throw updErr;
 
+  let kasirId: string | null = null;
   if (tolakModal.transaksi_id) {
+    const { data: trx } = await supabase
+      .from("transaksi")
+      .select("pengguna_id")
+      .eq("id_transaksi", tolakModal.transaksi_id)
+      .maybeSingle();
+    kasirId = trx?.pengguna_id ? String(trx.pengguna_id) : null;
+
     await supabase
       .from("transaksi")
       .update({
@@ -248,11 +319,18 @@ export async function tolakKasbonDB(
       .eq("id_transaksi", tolakModal.transaksi_id);
   }
 
+  await kirimNotifikasiKePenggunaAtauPeran({
+    penggunaId: kasirId,
+    fallbackRole: "kasir",
+    jenis: "kasbon_ditolak",
+    pesan: `Pengajuan kasbon DITOLAK oleh Pemilik.\nPelanggan: ${tolakModal.pelanggan?.nama || "Pelanggan"}\nJumlah Kasbon: Rp ${Number(tolakModal.jumlah_kasbon).toLocaleString("id-ID")}\nAlasan Penolakan: ${alasanClean}`,
+  });
+
   await logAktivitas({
     modul: "Kasbon",
     aktivitas: `Tolak kasbon ${tolakModal.pelanggan?.nama || ""}`.slice(0, 50),
     dataSebelum: { status: tolakModal.status },
-    dataSesudah: { status: "ditolak", alasan_penolakan: alasanPenolakan },
+    dataSesudah: { status: "ditolak", alasan_penolakan: alasanClean },
   });
 }
 
@@ -316,16 +394,56 @@ export async function kirimPengingatPiutangDB(
   const namaPelanggan = tagihan.pelanggan?.nama || "Pelanggan";
   const sisa = Number(tagihan.sisa_tagihan).toLocaleString("id-ID");
   const pesan = `Pengingat tagihan CV Kurnia Mandiri untuk ${namaPelanggan} atas nota ${tagihan.no_nota} sebesar Rp ${sisa}.`;
+  const hasPhone = Boolean(tagihan.pelanggan?.kontak?.trim());
+  let penerimaFallback = "";
+  let saluranFallback: "whatsapp" | "email" = hasPhone ? "whatsapp" : "email";
+  if (!hasPhone) {
+    const admins = await ambilKontakPenggunaByRole(["admin"]);
+    const adminWa = admins.find((a) => a.no_whatsapp)?.no_whatsapp;
+    const adminEmail = admins.find((a) => a.email)?.email;
+    if (adminWa) {
+      penerimaFallback = adminWa;
+      saluranFallback = "whatsapp";
+    } else if (adminEmail) {
+      penerimaFallback = adminEmail;
+      saluranFallback = "email";
+    }
+  }
 
-  await supabase.from("notifikasi").insert({
-    jenis: "pengingat_piutang",
-    penerima: tagihan.pelanggan?.kontak || "muhamadirfan.mi966@gmail.com",
-    saluran: tagihan.pelanggan?.kontak ? "whatsapp" : "email",
-    pesan,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
-  });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
+  const targetPenerima = tagihan.pelanggan?.kontak?.trim() || penerimaFallback;
+  const { data: insertedNotif } = targetPenerima
+    ? await supabase
+        .from("notifikasi")
+        .insert({
+          jenis: "pengingat_piutang",
+          penerima: targetPenerima,
+          saluran: saluranFallback,
+          pesan,
+          status_kirim: "pending",
+          waktu: new Date().toISOString(),
+        })
+        .select("id_notifikasi")
+        .maybeSingle()
+    : { data: null };
+
+  let sentDirectly = false;
+  try {
+    const cronRes = await fetch("/api/cron/notifikasi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        insertedNotif?.id_notifikasi
+          ? { id_notifikasi: insertedNotif.id_notifikasi }
+          : {}
+      ),
+    });
+    if (cronRes.ok) {
+      const cronData = (await cronRes.json()) as { sent?: number };
+      sentDirectly = Number(cronData.sent || 0) > 0;
+    }
+  } catch {
+    // Abaikan error jaringan; fallback ditangani di bawah
+  }
 
   await logAktivitas({
     modul: "Piutang",
@@ -333,9 +451,15 @@ export async function kirimPengingatPiutangDB(
     dataSesudah: {
       no_nota: tagihan.no_nota,
       sisa_tagihan: tagihan.sisa_tagihan,
+      sent_via_gateway: sentDirectly,
     },
   });
 
+  if (hasPhone && sentDirectly) {
+    return `Pengingat piutang nota ${tagihan.no_nota} (${namaPelanggan}) berhasil dikirim via WhatsApp (Fonnte).`;
+  }
+
+  // Fallback ke wa.me jika Fonnte belum dikonfigurasi atau gagal mengirim otomatis
   if (tagihan.pelanggan?.kontak && typeof window !== "undefined") {
     const digits = tagihan.pelanggan.kontak.replace(/\D/g, "");
     const phone = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;

@@ -111,6 +111,49 @@ export function usePiutang() {
     }
   };
 
+  const handleBayarPiutangLangsung = async (params: {
+    bayarModal: PiutangTransaksi;
+    nominal: number;
+    metodeBayar: "tunai" | "transfer";
+    buktiTransferRef: string;
+    cetakStruk: boolean;
+  }) => {
+    const { bayarModal: target, nominal, metodeBayar: metode, buktiTransferRef: ref, cetakStruk } =
+      params;
+    const sisaSaatIni = Number(target.sisa_tagihan);
+    if (nominal <= 0 || nominal > sisaSaatIni) {
+      setError(
+        `Nominal pembayaran harus antara Rp 1 hingga Rp ${sisaSaatIni.toLocaleString("id-ID")}.`
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      const kwitansi = await prosesPembayaranPiutangDB({
+        bayarModal: target,
+        nominal,
+        metodeBayar: metode,
+        buktiTransferRef: ref,
+      });
+      await fetchAllData();
+      if (cetakStruk) {
+        setKwitansiBayar(kwitansi);
+      } else {
+        setInfoMessage(
+          `Pembayaran piutang nota ${target.no_nota} sebesar Rp ${nominal.toLocaleString("id-ID")} berhasil disimpan.`
+        );
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal mencatat pembayaran piutang"
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   // Setujui Kasbon oleh Admin (KSB-03)
   const handleSetujuiKasbon = async (ksb: KasbonJoined) => {
     setSubmitting(true);
@@ -148,6 +191,31 @@ export function usePiutang() {
     }
   };
 
+  const handleTolakKasbonLangsung = async (
+    ksb: KasbonJoined,
+    alasan: string
+  ): Promise<boolean> => {
+    if (!alasan.trim()) {
+      setError("Alasan penolakan wajib diisi.");
+      return false;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await tolakKasbonDB(ksb, alasan);
+      setInfoMessage(
+        `Pengajuan kasbon ${ksb.pelanggan?.nama || ""} ditolak dan alasan dikirim ke Kasir.`
+      );
+      await fetchAllData();
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menolak kasbon");
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   // Simpan Pelanggan (Tambah / Edit)
   const handleSavePelanggan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,15 +234,21 @@ export function usePiutang() {
     }
   };
 
-  const handleDeletePelanggan = async (p: PelangganRow) => {
-    if (!window.confirm(`Hapus pelanggan "${p.nama}"?`)) return;
+  const handleDeletePelanggan = async (p: PelangganRow): Promise<boolean> => {
+    setSubmitting(true);
+    setError(null);
     try {
       await hapusPelangganDB(p);
+      setInfoMessage(`Data pelanggan "${p.nama}" berhasil dihapus.`);
       await fetchAllData();
+      return true;
     } catch {
       setError(
         "Pelanggan tidak dapat dihapus karena masih memiliki riwayat transaksi/kasbon."
       );
+      return false;
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -259,8 +333,10 @@ export function usePiutang() {
     menungguCount,
     fetchAllData,
     handleProsesPembayaranPiutang,
+    handleBayarPiutangLangsung,
     handleSetujuiKasbon,
     handleTolakKasbon,
+    handleTolakKasbonLangsung,
     handleSavePelanggan,
     handleDeletePelanggan,
     openTambahPelangganModal,

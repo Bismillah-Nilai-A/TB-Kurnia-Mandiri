@@ -123,7 +123,7 @@ export function CustomSelect({
         aria-expanded={open}
         onClick={() => !disabled && setOpen((prev) => !prev)}
         className={cn(
-          "flex h-11 w-full items-center justify-between gap-2.5 rounded-lg border bg-white px-3.5 py-2 text-left text-xs font-semibold text-[#1E293B] transition-all duration-150 focus:outline-none focus-visible:outline-none",
+          "flex h-10 w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 py-1.5 text-left text-xs font-semibold text-[#1E293B] transition-all duration-150 focus:outline-none focus-visible:outline-none",
           open
             ? "border-[#2563EB] ring-2 ring-[#2563EB]/20"
             : "border-[#CBD5E1] hover:border-[#94A3B8]",

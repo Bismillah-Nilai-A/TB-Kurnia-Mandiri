@@ -8,22 +8,34 @@ import {
   CardTitle,
   CardContent,
   Button,
+  SearchField,
   TablePagination,
 } from "@/components/ui";
-import { Banknote, CheckCircle2, XCircle, Send } from "lucide-react";
+import { Banknote, CheckCircle2, XCircle, Send, ArrowLeft } from "lucide-react";
 import type { Role } from "@/lib/db";
-import type { PiutangTransaksi, KasbonJoined } from "../layanan-piutang";
+import {
+  muatRiwayatBayarPelangganDB,
+  type PiutangTransaksi,
+  type KasbonJoined,
+  type RiwayatBayarPelangganRow,
+} from "../layanan-piutang";
 
 interface TabelTagihanPiutangProps {
   role: Role;
-  activeTab: "tagihan" | "persetujuan";
+  activeTab: "tagihan" | "persetujuan" | "semua";
   loading: boolean;
   submitting: boolean;
   tagihanList: PiutangTransaksi[];
   kasbonList: KasbonJoined[];
+  selectedKasbonId?: string;
+  onSelectKasbonId?: (id: string) => void;
   onOpenBayarModal: (tagihan: PiutangTransaksi) => void;
   onKirimPengingat: (tagihan: PiutangTransaksi) => void;
-  onSetujuiKasbon: (kasbon: KasbonJoined) => void;
+  onSetujuiKasbon: (kasbon: KasbonJoined) => Promise<void> | void;
+  onTolakKasbonLangsung?: (
+    kasbon: KasbonJoined,
+    alasan: string
+  ) => Promise<boolean>;
   onOpenTolakModal: (kasbon: KasbonJoined) => void;
 }
 
@@ -34,27 +46,75 @@ export function TabelTagihanPiutang({
   submitting,
   tagihanList,
   kasbonList,
+  selectedKasbonId,
+  onSelectKasbonId,
   onOpenBayarModal,
   onKirimPengingat,
   onSetujuiKasbon,
+  onTolakKasbonLangsung,
   onOpenTolakModal,
 }: TabelTagihanPiutangProps) {
   const isAdmin = role === "admin";
   const [tagihanPage, setTagihanPage] = useState(1);
-  const [tagihanPageSize, setTagihanPageSize] = useState(10);
+  const [tagihanPageSize, setTagihanPageSize] = useState(isAdmin ? 5 : 10);
 
   const [kasbonPage, setKasbonPage] = useState(1);
-  const [kasbonPageSize, setKasbonPageSize] = useState(10);
+  const [kasbonPageSize, setKasbonPageSize] = useState(isAdmin ? 5 : 10);
+
+  const [internalDetailKasbonId, setInternalDetailKasbonId] = useState("");
+  const activeDetailKasbonId =
+    selectedKasbonId !== undefined ? selectedKasbonId : internalDetailKasbonId;
+  const setDetailKasbonId = (id: string) => {
+    if (onSelectKasbonId) {
+      onSelectKasbonId(id);
+    } else {
+      setInternalDetailKasbonId(id);
+    }
+  };
+  const detailKasbon = activeDetailKasbonId
+    ? kasbonList.find((k) => k.id === activeDetailKasbonId) || null
+    : null;
+  const [tagihanSearch, setTagihanSearch] = useState("");
+  const [riwayatBayar, setRiwayatBayar] = useState<RiwayatBayarPelangganRow[]>(
+    []
+  );
+  const [loadingRiwayat, setLoadingRiwayat] = useState(false);
+  const [alasanTolakDetail, setAlasanTolakDetail] = useState("");
 
   useEffect(() => {
     setTagihanPage(1);
-  }, [tagihanList.length]);
+  }, [tagihanList.length, tagihanSearch]);
 
   useEffect(() => {
     setKasbonPage(1);
   }, [kasbonList.length]);
 
-  const pagedTagihan = tagihanList.slice(
+  useEffect(() => {
+    if (!detailKasbon) return;
+    setAlasanTolakDetail("");
+    setRiwayatBayar([]);
+    if (detailKasbon.pelanggan_id) {
+      setLoadingRiwayat(true);
+      muatRiwayatBayarPelangganDB(detailKasbon.pelanggan_id)
+        .then((rows) => setRiwayatBayar(rows))
+        .finally(() => setLoadingRiwayat(false));
+    }
+  }, [detailKasbon?.id]);
+
+  const openDetailKasbon = (k: KasbonJoined) => {
+    setDetailKasbonId(k.id);
+  };
+
+  const filteredTagihan = tagihanList.filter((t) => {
+    const q = tagihanSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      t.no_nota.toLowerCase().includes(q) ||
+      (t.pelanggan?.nama || "").toLowerCase().includes(q)
+    );
+  });
+
+  const pagedTagihan = filteredTagihan.slice(
     (tagihanPage - 1) * tagihanPageSize,
     tagihanPage * tagihanPageSize
   );
@@ -63,201 +123,491 @@ export function TabelTagihanPiutang({
     kasbonPage * kasbonPageSize
   );
 
-  if (activeTab === "tagihan") {
-    return (
-      <Card className="print:hidden">
-        <CardHeader>
-          <CardTitle>Tagihan Belum Lunas</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="p-8 text-center text-sm text-gray-500">
-              Memuat daftar tagihan piutang...
-            </div>
-          ) : tagihanList.length === 0 ? (
-            <div className="p-8 text-center text-sm text-gray-500">
-              Tidak ada nota piutang yang belum lunas saat ini.
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold text-gray-500">
-                      <th className="py-3 px-4">No. Nota</th>
-                      <th className="py-3 px-4">Pelanggan</th>
-                      <th className="py-3 px-4 text-right">Total Nota</th>
-                      <th className="py-3 px-4 text-right">Sudah Dibayar</th>
-                      <th className="py-3 px-4 text-right">Sisa Tagihan</th>
-                      <th className="py-3 px-4 text-center">Status</th>
-                      <th className="py-3 px-4">Tanggal</th>
-                      <th className="py-3 px-4 text-center">Aksi</th>
+  const tagihanCard = (
+    <Card className="print:hidden">
+      <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
+        <CardTitle>
+          {isAdmin
+            ? "Daftar Piutang Pelanggan & Jatuh Tempo"
+            : "Tagihan Belum Lunas"}
+        </CardTitle>
+        <SearchField
+          placeholder="Cari nomor nota atau nama pelanggan..."
+          value={tagihanSearch}
+          onChange={(e) => setTagihanSearch(e.target.value)}
+          className="w-full sm:w-72"
+        />
+      </CardHeader>
+      <CardContent className="p-0">
+        {loading ? (
+          <div className="p-8 text-center text-sm text-[#64748B]">
+            Memuat daftar tagihan piutang...
+          </div>
+        ) : filteredTagihan.length === 0 ? (
+          <div className="p-8 text-center text-sm text-[#64748B]">
+            Tidak ada nota piutang yang belum lunas saat ini.
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#64748B]">
+                    <th className="py-3 px-4">No. Nota</th>
+                    <th className="py-3 px-4">Pelanggan</th>
+                    <th className="py-3 px-4">Total Nota</th>
+                    <th className="py-3 px-4">Sudah Dibayar</th>
+                    <th className="py-3 px-4">Sisa Tagihan</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">
+                      {isAdmin ? "Jatuh Tempo" : "Tanggal"}
+                    </th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] text-sm">
+                  {pagedTagihan.map((t) => (
+                    <tr key={t.id} className="hover:bg-[#F8FAFC]">
+                      <td className="py-3 px-4 font-mono text-xs font-bold text-[#1E293B] whitespace-nowrap">
+                        {t.no_nota}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-[#1E293B]">
+                        <div>{t.pelanggan?.nama || "Pelanggan"}</div>
+                        {(t.pelanggan as { no_hp?: string } | null)?.no_hp && (
+                          <div className="text-xs font-normal text-[#64748B]">
+                            {(t.pelanggan as { no_hp?: string }).no_hp}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-[#1E293B] whitespace-nowrap">
+                        Rp {Number(t.total).toLocaleString("id-ID")}
+                      </td>
+                      <td className="py-3 px-4 text-[#16A34A] font-medium whitespace-nowrap">
+                        Rp {Number(t.jumlah_dibayar).toLocaleString("id-ID")}
+                      </td>
+                      <td className="py-3 px-4 font-bold text-[#DC2626] whitespace-nowrap">
+                        Rp {Number(t.sisa_tagihan).toLocaleString("id-ID")}
+                      </td>
+                      <td className="py-3 px-4">
+                        <StatusBadge status={t.status_bayar} tone="warning" />
+                      </td>
+                      <td className="py-3 px-4 text-xs text-[#64748B] whitespace-nowrap">
+                        {new Date(t.tanggal).toLocaleDateString("id-ID")}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        {isAdmin ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={submitting}
+                            onClick={() => onKirimPengingat(t)}
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>Kirim Tagihan (WA / Email)</span>
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            onClick={() => onOpenBayarModal(t)}
+                          >
+                            <Banknote className="w-3.5 h-3.5" />
+                            <span>Bayar</span>
+                          </Button>
+                        )}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 text-sm">
-                    {pagedTagihan.map((t) => (
-                      <tr key={t.id} className="hover:bg-gray-50">
-                        <td className="py-3 px-4 text-xs font-bold text-blue-600 whitespace-nowrap">
-                          {t.no_nota}
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              currentPage={tagihanPage}
+              totalItems={filteredTagihan.length}
+              pageSize={tagihanPageSize}
+              onPageChange={setTagihanPage}
+              onPageSizeChange={setTagihanPageSize}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="nota piutang"
+            />
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  if (activeTab === "tagihan") {
+    return tagihanCard;
+  }
+
+  const detailSisaPiutangPelanggan = detailKasbon
+    ? tagihanList
+        .filter((t) => t.pelanggan_id === detailKasbon.pelanggan_id)
+        .reduce((acc, t) => acc + Number(t.sisa_tagihan || 0), 0)
+    : 0;
+
+  if (detailKasbon && isAdmin) {
+    return (
+      <div className="flex flex-col gap-5 print:hidden">
+        {!onSelectKasbonId && (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDetailKasbonId("")}
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Kembali</span>
+            </Button>
+          </div>
+        )}
+
+        <Card>
+          <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
+            <CardTitle>
+              Informasi Pengajuan Kasbon ({detailKasbon.transaksi?.no_nota || "-"})
+            </CardTitle>
+            <StatusBadge
+              status={detailKasbon.status}
+              tone={
+                detailKasbon.status === "disetujui" ||
+                detailKasbon.status === "lunas"
+                  ? "success"
+                  : detailKasbon.status === "ditolak"
+                    ? "danger"
+                    : "warning"
+              }
+            />
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div className="flex flex-col gap-2">
+              <div>
+                <span className="text-[#64748B]">Pelanggan: </span>
+                <strong className="text-[#1E293B]">
+                  {detailKasbon.pelanggan?.nama || "-"}
+                </strong>{" "}
+                <span className="text-[#64748B]">
+                  ({detailKasbon.pelanggan?.kontak || "-"})
+                </span>
+              </div>
+              <div>
+                <span className="text-[#64748B]">Waktu Pengajuan: </span>
+                <span className="text-[#1E293B]">
+                  {detailKasbon.transaksi?.tanggal
+                    ? new Date(detailKasbon.transaksi.tanggal).toLocaleString(
+                        "id-ID"
+                      )
+                    : "-"}
+                </span>
+              </div>
+              <div>
+                <span className="text-[#64748B]">Nominal Kasbon Diajukan: </span>
+                <strong className="text-[#1E293B]">
+                  Rp {Number(detailKasbon.jumlah_kasbon).toLocaleString("id-ID")}
+                </strong>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <div>
+                <span className="text-[#64748B]">Batas Maksimal Kasbon: </span>
+                <span className="text-[#1E293B] font-semibold">
+                  Rp{" "}
+                  {Number(
+                    detailKasbon.pelanggan?.batas_kasbon || 0
+                  ).toLocaleString("id-ID")}
+                </span>
+              </div>
+              <div>
+                <span className="text-[#64748B]">Sisa Piutang Saat Ini: </span>
+                <strong className="text-[#DC2626]">
+                  Rp {detailSisaPiutangPelanggan.toLocaleString("id-ID")}
+                </strong>
+              </div>
+              {detailKasbon.alasan_penolakan && (
+                <div>
+                  <span className="text-[#64748B]">Alasan Penolakan: </span>
+                  <span className="text-[#DC2626] font-medium">
+                    {detailKasbon.alasan_penolakan}
+                  </span>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Riwayat Pembayaran Piutang Pelanggan</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B] font-semibold">
+                    <th className="py-2.5 px-4">Tanggal Bayar</th>
+                    <th className="py-2.5 px-4">No. Nota</th>
+                    <th className="py-2.5 px-4">Metode</th>
+                    <th className="py-2.5 px-4">Referensi / Bukti</th>
+                    <th className="py-2.5 px-4 text-right">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0]">
+                  {loadingRiwayat ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="py-5 text-center text-[#64748B]"
+                      >
+                        Memuat riwayat pembayaran...
+                      </td>
+                    </tr>
+                  ) : riwayatBayar.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="py-5 text-center text-[#64748B]"
+                      >
+                        Belum ada riwayat cicilan sebelumnya untuk pelanggan ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    riwayatBayar.map((py) => (
+                      <tr key={py.id_pembayaran}>
+                        <td className="py-2.5 px-4 text-[#64748B] whitespace-nowrap">
+                          {py.tanggal
+                            ? new Date(py.tanggal).toLocaleString("id-ID")
+                            : "-"}
                         </td>
-                        <td className="py-3 px-4 font-medium text-gray-900">
-                          {t.pelanggan?.nama || "Pelanggan"}
+                        <td className="py-2.5 px-4 font-mono font-semibold text-[#1E293B]">
+                          {py.no_nota}
                         </td>
-                        <td className="py-3 px-4 text-right text-gray-700 whitespace-nowrap">
-                          Rp {Number(t.total).toLocaleString("id-ID")}
+                        <td className="py-2.5 px-4 font-semibold text-[#1E293B]">
+                          {py.metode}
                         </td>
-                        <td className="py-3 px-4 text-right text-emerald-700 font-medium whitespace-nowrap">
-                          Rp {Number(t.jumlah_dibayar).toLocaleString("id-ID")}
+                        <td className="py-2.5 px-4 text-[#64748B]">
+                          {py.referensi}
                         </td>
-                        <td className="py-3 px-4 text-right font-bold text-red-600 whitespace-nowrap">
-                          Rp {Number(t.sisa_tagihan).toLocaleString("id-ID")}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <StatusBadge status={t.status_bayar} tone="warning" />
-                        </td>
-                        <td className="py-3 px-4 text-xs text-gray-500 whitespace-nowrap">
-                          {new Date(t.tanggal).toLocaleDateString("id-ID")}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          {isAdmin ? (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              disabled={submitting}
-                              onClick={() => onKirimPengingat(t)}
-                            >
-                              <Send className="w-3.5 h-3.5 text-blue-600" />
-                              <span>Kirim Tagihan</span>
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              onClick={() => onOpenBayarModal(t)}
-                            >
-                              <Banknote className="w-3.5 h-3.5" />
-                              <span>Bayar</span>
-                            </Button>
-                          )}
+                        <td className="py-2.5 px-4 text-right font-semibold text-[#1E293B]">
+                          Rp {py.nominal.toLocaleString("id-ID")}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <TablePagination
-                currentPage={tagihanPage}
-                totalItems={tagihanList.length}
-                pageSize={tagihanPageSize}
-                onPageChange={setTagihanPage}
-                onPageSizeChange={setTagihanPageSize}
-                itemLabel="tagihan"
-              />
-            </>
-          )}
-        </CardContent>
-      </Card>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+
+        {detailKasbon.status === "menunggu" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+            <Card className="h-full flex flex-col justify-between">
+              <CardHeader>
+                <CardTitle>Setujui Pengajuan Kasbon</CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col justify-between gap-4">
+                <p className="text-sm text-[#64748B]">
+                  Mengaktifkan kasbon pelanggan untuk nota{" "}
+                  <strong className="text-[#1E293B]">
+                    {detailKasbon.transaksi?.no_nota || "-"}
+                  </strong>{" "}
+                  dan mengirim pemberitahuan persetujuan ke Kasir.
+                </p>
+                <Button
+                  disabled={submitting}
+                  className="w-full"
+                  onClick={async () => {
+                    await onSetujuiKasbon(detailKasbon);
+                    setDetailKasbonId("");
+                  }}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Setujui Kasbon &amp; Beri Tahu Kasir</span>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="h-full flex flex-col">
+              <CardHeader>
+                <CardTitle>Tolak Pengajuan Kasbon</CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (onTolakKasbonLangsung) {
+                      const ok = await onTolakKasbonLangsung(
+                        detailKasbon,
+                        alasanTolakDetail
+                      );
+                      if (ok) setDetailKasbonId("");
+                    } else {
+                      const target = detailKasbon;
+                      setDetailKasbonId("");
+                      onOpenTolakModal(target);
+                    }
+                  }}
+                  className="flex-1 flex flex-col justify-between gap-3"
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="f-ksb-alasan-tolak"
+                      className="text-xs font-semibold text-[#1E293B]"
+                    >
+                      Alasan Penolakan Kasbon
+                    </label>
+                    <textarea
+                      id="f-ksb-alasan-tolak"
+                      value={alasanTolakDetail}
+                      onChange={(e) => setAlasanTolakDetail(e.target.value)}
+                      placeholder="Contoh: Tagihan nota minggu lalu belum dilunasi..."
+                      required
+                      rows={3}
+                      className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-xs text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    disabled={submitting}
+                    className="w-full"
+                  >
+                    <XCircle className="w-4 h-4 text-[#DC2626]" />
+                    <span>Tolak Kasbon &amp; Kirim Alasan ke Kasir</span>
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </div>
     );
   }
 
   return (
-    <Card className="print:hidden">
-      <CardHeader>
-        <CardTitle>Persetujuan Kasbon</CardTitle>
-      </CardHeader>
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-xs font-semibold text-gray-500">
-                <th className="py-3 px-4">Tanggal</th>
-                <th className="py-3 px-4">Pelanggan</th>
-                <th className="py-3 px-4">No. Nota</th>
-                <th className="py-3 px-4 text-right">Nominal Kasbon</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4">Keterangan</th>
-                <th className="py-3 px-4 text-center">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 text-sm">
-              {pagedKasbon.map((k) => (
-                <tr key={k.id} className="hover:bg-gray-50">
-                  <td className="py-3 px-4 text-xs text-gray-500 whitespace-nowrap">
-                    {k.transaksi?.tanggal
-                      ? new Date(k.transaksi.tanggal).toLocaleDateString("id-ID")
-                      : "-"}
-                  </td>
-                  <td className="py-3 px-4 font-medium text-gray-900">
-                    {k.pelanggan?.nama || "-"}
-                  </td>
-                  <td className="py-3 px-4 text-xs font-bold text-blue-600 whitespace-nowrap">
-                    {k.transaksi?.no_nota || "-"}
-                  </td>
-                  <td className="py-3 px-4 text-right font-bold text-gray-900 whitespace-nowrap">
-                    Rp {Number(k.jumlah_kasbon).toLocaleString("id-ID")}
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    <StatusBadge
-                      status={k.status}
-                      tone={
-                        k.status === "disetujui" || k.status === "lunas"
-                          ? "success"
-                          : k.status === "ditolak"
-                            ? "danger"
-                            : "warning"
-                      }
-                    />
-                  </td>
-                  <td className="py-3 px-4 text-xs text-gray-500">
-                    {k.alasan_penolakan ||
-                      (k.status === "disetujui" || k.status === "lunas"
-                        ? "Disetujui"
-                        : "Menunggu verifikasi")}
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    {k.status === "menunggu" ? (
-                      isAdmin ? (
-                        <div className="flex items-center justify-center gap-1.5">
+    <div className="flex flex-col gap-5">
+      {!isAdmin && activeTab === "semua" && tagihanCard}
+      <Card className="print:hidden">
+        <CardHeader>
+          <CardTitle>
+            {isAdmin ? "Pengajuan Kasbon Pelanggan" : "Persetujuan Kasbon"}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {pagedKasbon.length === 0 ? (
+            <div className="p-8 text-center text-sm text-[#64748B]">
+              Belum ada pengajuan kasbon pelanggan saat ini.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#64748B]">
+                    <th className="py-3 px-4">No. Nota</th>
+                    <th className="py-3 px-4">Pelanggan</th>
+                    <th className="py-3 px-4">Tanggal Pengajuan</th>
+                    <th className="py-3 px-4">Jumlah Kasbon</th>
+                    {isAdmin && <th className="py-3 px-4">Batas Kasbon</th>}
+                    <th className="py-3 px-4 text-center">Status</th>
+                    {!isAdmin && <th className="py-3 px-4">Keterangan</th>}
+                    <th className="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] text-sm">
+                  {pagedKasbon.map((k) => (
+                    <tr key={k.id} className="hover:bg-[#F8FAFC]">
+                      <td className="py-3 px-4 font-mono text-xs font-semibold text-[#1E293B] whitespace-nowrap">
+                        {k.transaksi?.no_nota || "-"}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-[#1E293B]">
+                        {k.pelanggan?.nama || "-"}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-[#64748B] whitespace-nowrap">
+                        {k.transaksi?.tanggal
+                          ? new Date(k.transaksi.tanggal).toLocaleString(
+                              "id-ID",
+                              {
+                                dateStyle: "short",
+                                timeStyle: "short",
+                              }
+                            )
+                          : "-"}
+                      </td>
+                      <td className="py-3 px-4 font-bold text-[#1E293B] whitespace-nowrap">
+                        Rp {Number(k.jumlah_kasbon).toLocaleString("id-ID")}
+                      </td>
+                      {isAdmin && (
+                        <td className="py-3 px-4 text-[#64748B] whitespace-nowrap">
+                          Rp{" "}
+                          {Number(
+                            k.pelanggan?.batas_kasbon || 0
+                          ).toLocaleString("id-ID")}
+                        </td>
+                      )}
+                      <td className="py-3 px-4 text-center">
+                        <StatusBadge
+                          status={k.status}
+                          label={
+                            k.status === "menunggu"
+                              ? "Menunggu persetujuan"
+                              : undefined
+                          }
+                          tone={
+                            k.status === "disetujui" || k.status === "lunas"
+                              ? "success"
+                              : k.status === "ditolak"
+                                ? "danger"
+                                : "warning"
+                          }
+                        />
+                      </td>
+                      {!isAdmin && (
+                        <td className="py-3 px-4 text-xs text-[#64748B]">
+                          {k.alasan_penolakan ||
+                            (k.status === "disetujui" || k.status === "lunas"
+                              ? "Disetujui"
+                              : "Menunggu persetujuan Pemilik")}
+                        </td>
+                      )}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        {isAdmin ? (
                           <Button
                             size="sm"
-                            onClick={() => onSetujuiKasbon(k)}
-                            disabled={submitting}
+                            variant={
+                              k.status === "menunggu" ? "default" : "outline"
+                            }
+                            onClick={() => openDetailKasbon(k)}
                           >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Setujui</span>
+                            Rincian Kasbon
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => onOpenTolakModal(k)}
-                            disabled={submitting}
-                          >
-                            <XCircle className="w-3.5 h-3.5 text-red-600" />
-                            <span>Tolak</span>
-                          </Button>
-                        </div>
-                      ) : (
-                        <span className="text-xs font-medium text-amber-700">
-                          Menunggu Pemilik
-                        </span>
-                      )
-                    ) : (
-                      <span className="text-xs text-gray-500">Selesai</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <TablePagination
-          currentPage={kasbonPage}
-          totalItems={kasbonList.length}
-          pageSize={kasbonPageSize}
-          onPageChange={setKasbonPage}
-          onPageSizeChange={setKasbonPageSize}
-          itemLabel="pengajuan"
-        />
-      </CardContent>
-    </Card>
+                        ) : k.status === "menunggu" ? (
+                          <span className="text-xs font-medium text-amber-700">
+                            Menunggu persetujuan
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[#64748B]">
+                            Selesai
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <TablePagination
+            currentPage={kasbonPage}
+            totalItems={kasbonList.length}
+            pageSize={kasbonPageSize}
+            onPageChange={setKasbonPage}
+            onPageSizeChange={setKasbonPageSize}
+            pageSizeOptions={[5, 10, 25]}
+            itemLabel="pengajuan kasbon"
+          />
+        </CardContent>
+      </Card>
+
+      {isAdmin && activeTab === "semua" && tagihanCard}
+    </div>
   );
 }

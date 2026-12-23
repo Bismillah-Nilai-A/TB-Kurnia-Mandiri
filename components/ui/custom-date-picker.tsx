@@ -73,6 +73,10 @@ export interface CustomDatePickerProps {
   "aria-label"?: string;
   className?: string;
   disabled?: boolean;
+  placement?: "top" | "bottom";
+  alignRight?: boolean;
+  placeholder?: string;
+  allowClear?: boolean;
 }
 
 export function CustomDatePicker({
@@ -81,6 +85,10 @@ export function CustomDatePicker({
   "aria-label": ariaLabel,
   className,
   disabled,
+  placement = "bottom",
+  alignRight = false,
+  placeholder,
+  allowClear = false,
 }: CustomDatePickerProps) {
   const parsed = useMemo(() => parseYMD(value), [value]);
   const [open, setOpen] = useState(false);
@@ -206,7 +214,9 @@ export function CustomDatePicker({
           <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#2563EB]">
             <CalendarIcon className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="truncate">{formatTanggalID(value)}</span>
+          <span className="truncate">
+            {value ? formatTanggalID(value) : placeholder || "Pilih tanggal"}
+          </span>
         </span>
         <ChevronDown
           className={cn(
@@ -218,7 +228,15 @@ export function CustomDatePicker({
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-24 z-50 mx-auto w-[min(310px,calc(100vw-24px))] rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.18)] sm:absolute sm:inset-x-auto sm:left-0 sm:top-[calc(100%+8px)] sm:mx-0 sm:w-[300px]">
+        <div
+          className={cn(
+            "fixed inset-x-3 top-24 z-50 mx-auto w-[min(310px,calc(100vw-24px))] rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.18)] sm:absolute sm:inset-x-auto sm:mx-0 sm:w-[300px]",
+            placement === "top"
+              ? "sm:bottom-[calc(100%+8px)] sm:top-auto"
+              : "sm:top-[calc(100%+8px)]",
+            alignRight ? "sm:right-0 sm:left-auto" : "sm:left-0"
+          )}
+        >
           <div className="flex items-center justify-between gap-2 pb-3 mb-2 border-b border-[#F1F5F9]">
             <button
               type="button"
@@ -283,17 +301,30 @@ export function CustomDatePicker({
           </div>
 
           <div className="mt-3 pt-2.5 border-t border-[#F1F5F9] flex items-center justify-between gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                const now = new Date();
-                onChange(toYMD(now.getFullYear(), 0, 1));
-                setOpen(false);
-              }}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#475569] hover:bg-[#F1F5F9] cursor-pointer"
-            >
-              Awal Tahun
-            </button>
+            {allowClear ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange("");
+                  setOpen(false);
+                }}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#64748B] hover:bg-[#F1F5F9] cursor-pointer"
+              >
+                Reset
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  onChange(toYMD(now.getFullYear(), 0, 1));
+                  setOpen(false);
+                }}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#475569] hover:bg-[#F1F5F9] cursor-pointer"
+              >
+                Awal Tahun
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
