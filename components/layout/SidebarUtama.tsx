@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { X, ChevronDown } from "lucide-react";
 import type { POSUser } from "@/lib/supabase";
-import type { Role } from "@/lib/db";
 import { NAV_GROUPS, type NavDropdownItem } from "./layanan-layout";
 
 interface SidebarUtamaProps {
@@ -23,7 +22,6 @@ interface SidebarUtamaProps {
   onToggleGroup: (label: string) => void;
   onToggleSubMenu: (id: string) => void;
   onToggleFooterMenu: () => void;
-  onSwitchRole: (role: Role) => void;
   onLogout: () => void;
   isVisible: (href: string) => boolean;
 }
@@ -305,7 +303,6 @@ export function SidebarUtama({
   onToggleGroup,
   onToggleSubMenu,
   onToggleFooterMenu,
-  onSwitchRole,
   onLogout,
   isVisible,
 }: SidebarUtamaProps) {

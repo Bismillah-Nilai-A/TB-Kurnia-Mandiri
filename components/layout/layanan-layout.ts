@@ -360,21 +360,6 @@ export async function muatDaftarAkunPeranSupabase(): Promise<{
   return { users, byRole };
 }
 
-export async function cariAkunAktifPeranSupabase(
-  targetRole: Role
-): Promise<POSUser | null> {
-  const { data } = await supabase
-    .from("pengguna")
-    .select("id_pengguna, nama, username, role, status")
-    .eq("role", targetRole)
-    .eq("status", "aktif")
-    .order("id_pengguna", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  return data ? mapPenggunaRow(data) : null;
-}
-
 export function initials(nama: string) {
   return nama
     .replace(/\(.*?\)/g, "")

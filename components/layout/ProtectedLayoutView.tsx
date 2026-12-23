@@ -10,14 +10,13 @@ import {
   logAktivitas,
   type POSUser,
 } from "@/lib/supabase";
-import { ROLE_PERMISSIONS, Role } from "@/lib/db";
+import { ROLE_PERMISSIONS } from "@/lib/db";
 import { ShieldAlert } from "lucide-react";
 import {
   NAV_GROUPS,
   PAGE_SEARCH_ENTRIES,
   ROLE_LABEL,
   muatDaftarAkunPeranSupabase,
-  cariAkunAktifPeranSupabase,
   muatDataHeaderSupabase,
   type HeaderNotif,
   type SearchEntry,
@@ -94,7 +93,6 @@ export default function ProtectedLayoutView({
 
   const [notifications, setNotifications] = useState<HeaderNotif[]>([]);
   const [readNotifIds, setReadNotifIds] = useState<Set<string>>(() => new Set());
-  const [roleAccounts, setRoleAccounts] = useState<Partial<Record<Role, POSUser>>>({});
 
   useEffect(() => {
     try {
@@ -214,7 +212,6 @@ export default function ProtectedLayoutView({
           setNotifications(headerRes.notifications);
         }
         setDataSearchEntries(headerRes.searchEntries);
-        setRoleAccounts(akunRes.byRole);
 
         // Sinkronkan profil sesi dengan baris terbaru di tabel pengguna (menghapus sisa cache lama).
         const matchedLiveUser =
@@ -341,24 +338,6 @@ export default function ProtectedLayoutView({
     }
   };
 
-  const handleSwitchRole = async (targetRole: Role) => {
-    const nextUser =
-      roleAccounts[targetRole] ||
-      (await cariAkunAktifPeranSupabase(targetRole));
-    if (!nextUser) return;
-
-    setRoleAccounts((prev) => ({ ...prev, [targetRole]: nextUser }));
-    setCurrentSessionUser(nextUser);
-    setUser(nextUser);
-    const ok = ROLE_PERMISSIONS[targetRole].some(
-      (p) => pathname === p || pathname.startsWith(p + "/")
-    );
-    setAllowed(ok);
-    if (!ok) {
-      router.push(targetRole === "pengirim" ? "/pengiriman" : "/dashboard");
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
@@ -452,7 +431,6 @@ export default function ProtectedLayoutView({
         onToggleGroup={toggleGroup}
         onToggleSubMenu={toggleSubMenu}
         onToggleFooterMenu={() => setFooterMenuOpen((prev) => !prev)}
-        onSwitchRole={handleSwitchRole}
         onLogout={handleLogout}
         isVisible={isVisible}
       />
@@ -488,7 +466,6 @@ export default function ProtectedLayoutView({
           onSelectTextSize={handleSelectTextSize}
           onMarkNotifRead={handleMarkNotifRead}
           onMarkAllNotifsRead={handleMarkAllNotifsRead}
-          onSwitchRole={handleSwitchRole}
           onLogout={handleLogout}
           isVisible={isVisible}
         />

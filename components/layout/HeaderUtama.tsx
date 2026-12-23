@@ -15,7 +15,6 @@ import {
   CheckCheck,
 } from "lucide-react";
 import type { POSUser } from "@/lib/supabase";
-import type { Role } from "@/lib/db";
 import {
   ROLE_LABEL,
   initials,
@@ -59,7 +58,6 @@ interface HeaderUtamaProps {
   onSelectTextSize: (size: "kecil" | "sedang" | "besar") => void;
   onMarkNotifRead: (id: string) => void;
   onMarkAllNotifsRead: () => void;
-  onSwitchRole?: (role: Role) => void;
   onLogout: () => void;
   isVisible: (href: string) => boolean;
 }
@@ -87,7 +85,6 @@ export function HeaderUtama({
   onSelectTextSize,
   onMarkNotifRead,
   onMarkAllNotifsRead,
-  onSwitchRole,
   onLogout,
   isVisible,
 }: HeaderUtamaProps) {
@@ -461,31 +458,6 @@ export function HeaderUtama({
                     </p>
                   </div>
                 </div>
-
-                {onSwitchRole && (
-                  <div className="flex flex-col gap-1.5 pb-2 border-b border-[#F1F5F9]">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                      Peran Aktif
-                    </span>
-                    <div className="grid grid-cols-3 rounded-lg p-1 bg-[#F1F5F9]">
-                      {(["admin", "kasir", "pengirim"] as Role[]).map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => onSwitchRole(r)}
-                          aria-pressed={user.role === r}
-                          className={`min-h-8 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                            user.role === r
-                              ? "bg-[#2563EB] text-white shadow-xs"
-                              : "text-[#64748B] hover:text-[#1E293B]"
-                          }`}
-                        >
-                          {ROLE_LABEL[r]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 {isVisible("/pengaturan") && (
                   <Link
