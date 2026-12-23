@@ -72,8 +72,7 @@ export async function POST(request: Request) {
           body.customerName ||
           "Pelanggan",
         last_name: "CV Kurnia Mandiri",
-        email:
-          body.customer_details?.email || "muhamadirfan.mi966@gmail.com",
+        email: body.customer_details?.email || undefined,
         phone:
           body.customer_details?.phone ||
           body.customerPhone ||

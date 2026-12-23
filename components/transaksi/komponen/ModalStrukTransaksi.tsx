@@ -123,7 +123,7 @@ export function ModalStrukTransaksi({
         </div>
       )}
 
-      {/* SUB-HALAMAN STRUK THERMAL 80MM (TRX-10 - @media print) */}
+      {/* SUB-HALAMAN STRUK THERMAL 58MM (TRX-10 - @media print) */}
       {strukTrx && (() => {
         const formatTanggalStruk = (iso: string) => {
           const d = new Date(iso);
@@ -142,7 +142,7 @@ export function ModalStrukTransaksi({
               <StatusBadge status={strukTrx.status_bayar} />
             </CardHeader>
             <CardContent className="p-6 print:p-0">
-              <div className="mx-auto w-full max-w-[460px] rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 font-mono text-xs leading-relaxed text-[#1E293B] overflow-x-auto print:max-w-none print:w-[80mm] print:border-none print:bg-white print:p-2">
+              <div className="mx-auto w-full max-w-[460px] rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 font-mono text-xs leading-relaxed text-[#1E293B] overflow-x-auto print:max-w-none print:w-[58mm] print:border-none print:bg-white print:p-2">
                 <div className="flex flex-col gap-0.5 whitespace-pre-wrap break-words">
                   <div>{dividerDouble}</div>
                   <div className="text-center font-bold">CV KURNIA MANDIRI</div>

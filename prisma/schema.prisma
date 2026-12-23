@@ -13,6 +13,8 @@ model Pengguna {
   nama        String   @db.VarChar(50)
   username    String   @unique @db.VarChar(20)
   password    String   @db.VarChar(100)
+  email       String?  @db.VarChar(100)
+  no_whatsapp String?  @db.VarChar(20)
   role        String   @default("kasir") @db.VarChar(10)
   status      String   @default("aktif") @db.VarChar(10)
   created_at  DateTime @default(now()) @db.Timestamptz(6)

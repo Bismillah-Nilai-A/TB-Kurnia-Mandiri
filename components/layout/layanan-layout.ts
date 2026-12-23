@@ -132,7 +132,6 @@ export const NAV_GROUPS: NavGroup[] = [
             label: "Pengguna & Hak Akses",
             roles: ["admin"],
           },
-          { href: "/laporan", label: "Laporan & Rekap", roles: ["admin"] },
         ],
       },
     ],
@@ -303,13 +302,6 @@ export const PAGE_SEARCH_ENTRIES: SearchEntry[] = [
     title: "Barang & Stok Gudang",
     subtitle: "Persediaan > Barang & Stok",
     href: "/barang",
-  },
-  {
-    id: "page-laporan",
-    category: "Halaman",
-    title: "Laporan Toko",
-    subtitle: "Laporan & Sistem > Laporan",
-    href: "/laporan",
   },
   {
     id: "page-pengaturan",

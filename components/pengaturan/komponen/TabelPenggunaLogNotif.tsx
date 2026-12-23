@@ -49,6 +49,8 @@ interface TabelPenggunaLogNotifProps {
     nama: string;
     username: string;
     password: string;
+    email: string;
+    no_whatsapp: string;
     role: Role;
     status: StatusAkun;
   };
@@ -56,6 +58,8 @@ interface TabelPenggunaLogNotifProps {
     nama: string;
     username: string;
     password: string;
+    email: string;
+    no_whatsapp: string;
     role: Role;
     status: StatusAkun;
   }) => void;
@@ -222,6 +226,34 @@ export function TabelPenggunaLogNotif({
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="f-usr-wa">No. WhatsApp (Fonnte)</Label>
+                  <Input
+                    id="f-usr-wa"
+                    type="tel"
+                    placeholder="Contoh: 081234567890"
+                    value={userForm.no_whatsapp}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, no_whatsapp: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="f-usr-email">
+                    Email Notifikasi (Opsional / Cadangan)
+                  </Label>
+                  <Input
+                    id="f-usr-email"
+                    type="email"
+                    placeholder="Contoh: nama@email.com"
+                    value={userForm.email}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, email: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
                   <Label htmlFor="f-usr-role">Peran &amp; Hak Akses</Label>
                   <CustomSelect
                     id="f-usr-role"
@@ -294,6 +326,7 @@ export function TabelPenggunaLogNotif({
                   <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#64748B]">
                     <th className="py-3 px-4">Nama Lengkap</th>
                     <th className="py-3 px-4">Nama Pengguna</th>
+                    <th className="py-3 px-4">No. WhatsApp</th>
                     <th className="py-3 px-4">Peran &amp; Hak Akses</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Terdaftar</th>
@@ -310,6 +343,11 @@ export function TabelPenggunaLogNotif({
                         </td>
                         <td className="py-3 px-4 font-mono text-xs text-[#334155]">
                           {u.username}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs text-[#334155] whitespace-nowrap">
+                          {u.no_whatsapp || (
+                            <span className="text-[#94A3B8]">Belum diisi</span>
+                          )}
                         </td>
                         <td className="py-3 px-4 text-xs text-[#334155]">
                           {roleLabelLong(u.role)}

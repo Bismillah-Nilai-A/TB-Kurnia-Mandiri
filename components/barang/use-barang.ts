@@ -33,7 +33,7 @@ import {
   simpanBarangKeluarMultiDB,
   ubahBatasStokMinimumDB,
 } from "./layanan-barang";
-import { downloadExcelCSV } from "../laporan/layanan-laporan";
+import { downloadExcelCSV } from "@/lib/excel-export";
 
 export function useBarang() {
   const [activeTab, setActiveTab] = useState<

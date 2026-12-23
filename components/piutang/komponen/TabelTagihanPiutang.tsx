@@ -546,6 +546,11 @@ export function TabelTagihanPiutang({
                       <td className="py-3 px-4 text-center">
                         <StatusBadge
                           status={k.status}
+                          label={
+                            k.status === "menunggu"
+                              ? "Menunggu persetujuan"
+                              : undefined
+                          }
                           tone={
                             k.status === "disetujui" || k.status === "lunas"
                               ? "success"
@@ -560,7 +565,7 @@ export function TabelTagihanPiutang({
                           {k.alasan_penolakan ||
                             (k.status === "disetujui" || k.status === "lunas"
                               ? "Disetujui"
-                              : "Menunggu verifikasi")}
+                              : "Menunggu persetujuan Pemilik")}
                         </td>
                       )}
                       <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -576,7 +581,7 @@ export function TabelTagihanPiutang({
                           </Button>
                         ) : k.status === "menunggu" ? (
                           <span className="text-xs font-medium text-amber-700">
-                            Menunggu Pemilik
+                            Menunggu persetujuan
                           </span>
                         ) : (
                           <span className="text-xs text-[#64748B]">

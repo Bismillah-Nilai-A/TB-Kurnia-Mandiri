@@ -16,6 +16,7 @@ export interface POSUser {
   nama: string;
   username: string;
   email: string | null;
+  no_whatsapp?: string | null;
   role: Role;
   status: string;
 }
@@ -98,33 +99,6 @@ export async function getCurrentUser(): Promise<POSUser | null> {
     }
   } catch {
     // Supabase auth session not available
-  }
-
-  // 3. Fallback dari tabel pengguna aktif di database (tanpa data dummy statis)
-  try {
-    const { data: adminRow } = await supabase
-      .from("pengguna")
-      .select("id_pengguna, nama, username, role, status")
-      .eq("role", "admin")
-      .eq("status", "aktif")
-      .order("id_pengguna", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (adminRow) {
-      const dbUser: POSUser = {
-        id: String(adminRow.id_pengguna),
-        nama: String(adminRow.nama),
-        username: String(adminRow.username),
-        email: usernameToSyntheticEmail(String(adminRow.username)),
-        role: adminRow.role as Role,
-        status: String(adminRow.status),
-      };
-      setCurrentSessionUser(dbUser);
-      return dbUser;
-    }
-  } catch {
-    // Abaikan jika koneksi database gagal saat memuat sesi awal
   }
 
   return null;

@@ -1,4 +1,8 @@
 import { supabase, getCurrentUser, logAktivitas } from "@/lib/supabase";
+import {
+  kirimNotifikasiKePenggunaAtauPeran,
+  kirimNotifikasiKePeran,
+} from "@/lib/notif-penerima";
 import type { Database, JenisPembayaran, StatusBayar } from "@/lib/types";
 import {
   type BarangRow as MappedBarangRow,
@@ -534,25 +538,28 @@ export async function simpanTransaksiKeDatabase({
       }
 
       if (stokSesudah <= Number(c.barang.stok_minimum)) {
-        await supabase.from("notifikasi").insert({
+        await kirimNotifikasiKePeran({
+          roles: ["admin"],
           jenis: "stok_hampir_habis",
-          penerima: "muhamadirfan.mi966@gmail.com",
-          saluran: "email",
           pesan: `Stok ${c.barang.kode_barang} - ${c.barang.nama} mencapai batas minimum (Sisa: ${stokSesudah} ${c.barang.satuan_dasar}).`,
-          status_kirim: "pending",
-          waktu: new Date().toISOString(),
         });
       }
     }
   }
 
-  // 4. Jika Kasbon, catat pengajuan kasbon
+  // 4. Jika Kasbon, catat pengajuan kasbon & kirim notifikasi WhatsApp ke Pemilik
   if (jenisPembayaran === "kasbon") {
     await supabase.from("kasbon").insert({
       pelanggan_id: selectedPelangganId,
       transaksi_id: trxHeaderId,
       jumlah_kasbon: cartTotal,
       status: "menunggu",
+    });
+
+    await kirimNotifikasiKePeran({
+      roles: ["admin"],
+      jenis: "pengajuan_kasbon",
+      pesan: `Pengajuan kasbon baru menunggu persetujuan.\nPelanggan: ${selectedCustomer?.nama || "Pelanggan"}\nJumlah Kasbon: Rp ${cartTotal.toLocaleString("id-ID")}\nNo. Nota: ${noNota}`,
     });
   }
 
@@ -566,28 +573,35 @@ export async function simpanTransaksiKeDatabase({
       .limit(1)
       .maybeSingle();
 
+    const tujuanAlamat =
+      alamatKirim.trim() ||
+      selectedCustomer?.alamat ||
+      "Alamat Pelanggan CV Kurnia Mandiri";
+
     await supabase.from("pengiriman").insert({
       transaksi_id: trxHeaderId,
       pengguna_id: driverUser?.id_pengguna || null,
-      alamat_tujuan:
-        alamatKirim.trim() ||
-        selectedCustomer?.alamat ||
-        "Alamat Pelanggan CV Kurnia Mandiri",
+      alamat_tujuan: tujuanAlamat,
       status: "belum_dikirim",
       tanggal_penugasan: new Date().toISOString(),
     });
+
+    await kirimNotifikasiKePenggunaAtauPeran({
+      penggunaId: driverUser?.id_pengguna || null,
+      fallbackRole: "pengirim",
+      jenis: "penugasan_pengiriman",
+      pesan: `Penugasan pengiriman baru untuk nota ${noNota} (${selectedCustomer?.nama || "Pelanggan"}) ke alamat: ${tujuanAlamat}.`,
+    });
   }
 
-  // 6. Catat Outbox Notifikasi Email & Log Aktivitas
-  await supabase.from("notifikasi").insert({
-    jenis: statusBayar === "lunas" ? "pembayaran_lunas" : "transaksi_selesai",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
-    pesan: `Transaksi POS Nota ${noNota} (${selectedCustomer?.nama || "Pelanggan Umum"}) sebesar Rp ${cartTotal.toLocaleString("id-ID")} via ${jenisPembayaran.toUpperCase()} berstatus ${statusBayar.toUpperCase()}.`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
-  });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
+  // 6. Catat Outbox Notifikasi (WhatsApp ke Pemilik / Email cadangan) & Log Aktivitas
+  if (jenisPembayaran !== "kasbon") {
+    await kirimNotifikasiKePeran({
+      roles: ["admin"],
+      jenis: statusBayar === "lunas" ? "pembayaran_lunas" : "transaksi_selesai",
+      pesan: `Transaksi POS Nota ${noNota} (${selectedCustomer?.nama || "Pelanggan Umum"}) sebesar Rp ${cartTotal.toLocaleString("id-ID")} via ${jenisPembayaran.toUpperCase()} berstatus ${statusBayar.toUpperCase()}.`,
+    });
+  }
 
   await logAktivitas({
     modul: "Transaksi POS",

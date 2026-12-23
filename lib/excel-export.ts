@@ -398,3 +398,50 @@ export function triggerXlsxDownload(options: ExcelExportOptions): void {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+export interface ExcelMetaOptions {
+  sheetName?: string;
+  title?: string;
+  subtitle?: string;
+  summary?: ExcelSummarySpec;
+}
+
+export function formatIsoDateCell(val: unknown): string {
+  if (!val) return "-";
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    return str.slice(0, 10);
+  }
+  const d = new Date(str);
+  if (Number.isNaN(d.getTime())) return str || "-";
+  return d.toISOString().slice(0, 10);
+}
+
+export async function downloadExcelCSV(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number>>,
+  meta?: ExcelMetaOptions
+) {
+  triggerXlsxDownload({
+    filename,
+    sheetName: meta?.sheetName || "Laporan",
+    title: meta?.title || `CV Kurnia Mandiri - ${filename.replace(/_/g, " ")}`,
+    subtitle:
+      meta?.subtitle ||
+      `Diunduh pada ${new Date().toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })}`,
+    headers,
+    rows,
+    summary: meta?.summary,
+  });
+
+  const { logAktivitas } = await import("./supabase");
+  await logAktivitas({
+    modul: "Ekspor Excel",
+    aktivitas: `Unduh Excel ${filename}`.slice(0, 95),
+  });
+}

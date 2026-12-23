@@ -29,13 +29,11 @@ export function usePengaturan() {
 
   const [notifEnabled, setNotifEnabled] = useState(true);
   const [saluranNotif, setSaluranNotif] = useState<"email" | "whatsapp">(
-    "email"
+    "whatsapp"
   );
-  const [penerimaNotif, setPenerimaNotif] = useState(
-    "muhamadirfan.mi966@gmail.com"
-  );
+  const [penerimaNotif, setPenerimaNotif] = useState("");
   const [notifDetail, setNotifDetail] = useState(
-    "Email Resend (onboarding@resend.dev) + Outbox pg_cron"
+    "WhatsApp Fonnte + Email Resend cadangan"
   );
   const [penyediaGateway, setPenyediaGateway] = useState("midtrans");
   const [kunciApi, setKunciApi] = useState("SB-Mid-server-****-7O5s");
@@ -51,6 +49,8 @@ export function usePengaturan() {
     nama: "",
     username: "",
     password: "",
+    email: "",
+    no_whatsapp: "",
     role: "kasir" as Role,
     status: "aktif" as StatusAkun,
   });
@@ -66,11 +66,10 @@ export function usePengaturan() {
       if (data.settings) {
         setNotifEnabled(data.settings.notifikasi);
         setSaluranNotif(
-          (data.settings.saluran_notifikasi as "email" | "whatsapp") || "email"
+          (data.settings.saluran_notifikasi as "email" | "whatsapp") ||
+            "whatsapp"
         );
-        setPenerimaNotif(
-          data.settings.penerima_notifikasi || "muhamadirfan.mi966@gmail.com"
-        );
+        setPenerimaNotif(data.settings.penerima_notifikasi || "");
         setNotifDetail(data.settings.notifikasi_detail || "");
         setPenyediaGateway(data.settings.penyedia_gateway || "midtrans");
         setKunciApi(data.settings.kunci_api || "SB-Mid-server-****-7O5s");
@@ -125,6 +124,8 @@ export function usePengaturan() {
       nama: "",
       username: "",
       password: "",
+      email: "",
+      no_whatsapp: "",
       role: "kasir",
       status: "aktif",
     });
@@ -138,6 +139,8 @@ export function usePengaturan() {
       nama: u.nama,
       username: u.username,
       password: "",
+      email: u.email || "",
+      no_whatsapp: u.no_whatsapp || "",
       role: u.role as Role,
       status: (u.status as StatusAkun) || "aktif",
     });
@@ -167,6 +170,8 @@ export function usePengaturan() {
         nama: "",
         username: "",
         password: "",
+        email: "",
+        no_whatsapp: "",
         role: "kasir",
         status: "aktif",
       });
@@ -208,13 +213,20 @@ export function usePengaturan() {
       return false;
     }
 
-    const err = await resetPasswordPenggunaSupabase(u, newPass.trim());
-    if (err) {
-      setError(err.message || "Gagal mengatur ulang kata sandi.");
+    try {
+      const err = await resetPasswordPenggunaSupabase(u, newPass.trim());
+      if (err) {
+        setError(err.message || "Gagal mengatur ulang kata sandi.");
+        return false;
+      }
+      setMessage(`Kata sandi untuk @${u.username} berhasil diperbarui.`);
+      return true;
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Gagal mengatur ulang kata sandi."
+      );
       return false;
     }
-    setMessage(`Kata sandi untuk @${u.username} berhasil diperbarui.`);
-    return true;
   };
 
   const handleToggleUserStatus = async (u: UserRow) => {

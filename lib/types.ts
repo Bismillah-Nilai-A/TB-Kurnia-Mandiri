@@ -113,6 +113,8 @@ export type Database = {
           nama: string;
           username: string;
           password: string;
+          email?: string | null;
+          no_whatsapp?: string | null;
           role: Role;
           status: StatusAkun;
           created_at: string;
@@ -122,6 +124,8 @@ export type Database = {
           nama: string;
           username: string;
           password: string;
+          email?: string | null;
+          no_whatsapp?: string | null;
           role: Role;
           status?: StatusAkun;
           created_at?: string;
@@ -131,6 +135,8 @@ export type Database = {
           nama?: string;
           username?: string;
           password?: string;
+          email?: string | null;
+          no_whatsapp?: string | null;
           role?: Role;
           status?: StatusAkun;
           created_at?: string;

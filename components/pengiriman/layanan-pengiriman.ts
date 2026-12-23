@@ -1,4 +1,8 @@
 import { supabase, logAktivitas } from "@/lib/supabase";
+import {
+  kirimNotifikasiKePenggunaAtauPeran,
+  kirimNotifikasiKePeran,
+} from "@/lib/notif-penerima";
 import type { Database, StatusPengiriman } from "@/lib/types";
 
 export type PengirimanItemDetail = {
@@ -278,15 +282,12 @@ export async function createDeliveryDB(
   const { error: insErr } = await supabase.from("pengiriman").insert(payload);
   if (insErr) throw insErr;
 
-  await supabase.from("notifikasi").insert({
-    jenis: "notifikasi_other",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
-    pesan: `Penugasan pengiriman baru dibuat ke alamat: ${payload.alamat_tujuan}.`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
+  await kirimNotifikasiKePenggunaAtauPeran({
+    penggunaId: payload.pengguna_id,
+    fallbackRole: "pengirim",
+    jenis: "penugasan_pengiriman",
+    pesan: `Penugasan pengiriman baru untuk Anda ke alamat: ${payload.alamat_tujuan}.`,
   });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
     modul: "Pengiriman",
@@ -373,15 +374,11 @@ export async function updateDeliveryActionDB(params: {
       .eq("id_pengiriman", selectedItem.id_pengiriman || selectedItem.id);
     if (updErr) throw updErr;
 
-    await supabase.from("notifikasi").insert({
-      jenis: "notifikasi_other",
-      penerima: "muhamadirfan.mi966@gmail.com",
-      saluran: "email",
-      pesan: `Pengiriman untuk ${selectedItem.detail_penerima || "Pelanggan"} telah diterima di lokasi tujuan.`,
-      status_kirim: "pending",
-      waktu: new Date().toISOString(),
+    await kirimNotifikasiKePeran({
+      roles: ["kasir", "admin"],
+      jenis: "pengiriman_selesai",
+      pesan: `Pengiriman untuk ${selectedItem.detail_penerima || "Pelanggan"} telah selesai diterima di lokasi tujuan (${selectedItem.alamat_tujuan}).`,
     });
-    fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
     await logAktivitas({
       modul: "Pengiriman",
@@ -424,15 +421,11 @@ export async function updateDeliveryActionDB(params: {
       });
     }
 
-    await supabase.from("notifikasi").insert({
-      jenis: "notifikasi_other",
-      penerima: "muhamadirfan.mi966@gmail.com",
-      saluran: "email",
+    await kirimNotifikasiKePeran({
+      roles: ["kasir", "admin"],
+      jenis: "kendala_pengiriman",
       pesan: `Pengajuan penukaran barang dicatat dari pengiriman ${selectedItem.detail_penerima || ""}: ${alasanReturText.trim()}`,
-      status_kirim: "pending",
-      waktu: new Date().toISOString(),
     });
-    fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
     await logAktivitas({
       modul: "Pengiriman",
@@ -466,15 +459,11 @@ export async function updateDeliveryActionDB(params: {
       .eq("id_pengiriman", pengirimanId);
     if (updErr) throw updErr;
 
-    await supabase.from("notifikasi").insert({
-      jenis: "notifikasi_other",
-      penerima: "muhamadirfan.mi966@gmail.com",
-      saluran: "email",
+    await kirimNotifikasiKePeran({
+      roles: ["kasir", "admin"],
+      jenis: "kendala_pengiriman",
       pesan: `Laporan kendala pengiriman (${jenisKendala}) pada ${selectedItem.detail_penerima || ""}: ${alasanReturText.trim()}`,
-      status_kirim: "pending",
-      waktu: new Date().toISOString(),
     });
-    fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
     await logAktivitas({
       modul: "Kendala Pengiriman",
@@ -505,15 +494,11 @@ export async function laporBarangTidakLengkapDB(
   });
   if (kdlErr) throw kdlErr;
 
-  await supabase.from("notifikasi").insert({
-    jenis: "notifikasi_other",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
+  await kirimNotifikasiKePeran({
+    roles: ["kasir", "admin"],
+    jenis: "barang_tidak_lengkap",
     pesan: `Laporan muatan tidak lengkap dari pengirim (${item.detail_penerima || "-"}): ${deskripsi}`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
   });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
     modul: "Pengiriman",

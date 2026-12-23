@@ -1,4 +1,5 @@
 import { supabase, logAktivitas, getCurrentUser } from "@/lib/supabase";
+import { kirimNotifikasiKePeran } from "@/lib/notif-penerima";
 import type { Database } from "@/lib/types";
 
 export type SatuanBarangRow =
@@ -892,17 +893,13 @@ export async function simpanMutasiKeDatabase(
     .eq("id_barang", targetBarangId);
   if (updErr) throw updErr;
 
-  // 5. Jika stok mencapai batas minimum, kirim notifikasi otomatis
+  // 5. Jika stok mencapai batas minimum, kirim notifikasi otomatis ke Pemilik
   if (stokSesudah <= Number(targetItem.stok_minimum)) {
-    await supabase.from("notifikasi").insert({
+    await kirimNotifikasiKePeran({
+      roles: ["admin"],
       jenis: "stok_hampir_habis",
-      penerima: "muhamadirfan.mi966@gmail.com",
-      saluran: "email",
       pesan: `Stok ${targetItem.kode_barang} - ${targetItem.nama} menipis (Sisa: ${stokSesudah} ${targetItem.satuan_dasar}, Min: ${targetItem.stok_minimum}).`,
-      status_kirim: "pending",
-      waktu: new Date().toISOString(),
     });
-    fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
   }
 
   await logAktivitas({
@@ -966,15 +963,11 @@ export async function simpanRestokKeDatabase(
     if (detErr) throw detErr;
   }
 
-  await supabase.from("notifikasi").insert({
+  await kirimNotifikasiKePeran({
+    roles: ["admin"],
     jenis: "stok_hampir_habis",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
     pesan: `Pesanan pembelian dibuat untuk ${targetItem.kode_barang} - ${targetItem.nama} sebanyak ${qty} ${targetItem.satuan_dasar} (Sisa stok: ${targetItem.stok}).`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
   });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
     modul: "Pesanan Pembelian",
@@ -1240,15 +1233,11 @@ export async function buatPesananPembelianMultiDB(
     .insert(terminRows);
   if (pbErr) throw pbErr;
 
-  await supabase.from("notifikasi").insert({
+  await kirimNotifikasiKePeran({
+    roles: ["admin"],
     jenis: "stok_hampir_habis",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
     pesan: `Pesanan pembelian baru ${noPesanan} (${detailRows.length} jenis barang, total Rp ${grandTotal.toLocaleString("id-ID")}) menunggu verifikasi kedatangan.`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
   });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
     modul: "Pesanan Pembelian",
@@ -1392,15 +1381,11 @@ export async function terimaPesananBarangDB(
     if (detMutErr) throw detMutErr;
   }
 
-  await supabase.from("notifikasi").insert({
+  await kirimNotifikasiKePeran({
+    roles: ["admin"],
     jenis: "stok_hampir_habis",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
     pesan: `Penerimaan ${pesanan.no_pesanan} (SJ: ${input.no_surat_jalan.trim()}) dicatat oleh Kasir. Status barang sekarang: ${statusBarangBaru}.`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
   });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
     modul: "Penerimaan Pesanan",
@@ -1497,15 +1482,11 @@ export async function returBarangPesananDB(
     if (detMutErr) throw detMutErr;
   }
 
-  await supabase.from("notifikasi").insert({
+  await kirimNotifikasiKePeran({
+    roles: ["admin"],
     jenis: "stok_hampir_habis",
-    penerima: "muhamadirfan.mi966@gmail.com",
-    saluran: "email",
     pesan: `Retur ${qty} ${det.nama_satuan} ${det.nama_barang} pada ${pesanan.no_pesanan} (Sales: ${pesanan.nama_sales || "-"}). Alasan: ${alasan_retur.trim()}.`,
-    status_kirim: "pending",
-    waktu: new Date().toISOString(),
   });
-  fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
 
   await logAktivitas({
     modul: "Retur Pesanan",
@@ -1605,15 +1586,11 @@ export async function simpanBarangKeluarMultiDB(
     });
 
     if (stokSesudah <= Number(brg.stok_minimum)) {
-      await supabase.from("notifikasi").insert({
+      await kirimNotifikasiKePeran({
+        roles: ["admin"],
         jenis: "stok_hampir_habis",
-        penerima: "muhamadirfan.mi966@gmail.com",
-        saluran: "email",
         pesan: `Stok ${brg.kode_barang} - ${brg.nama} menipis pasca barang keluar (Sisa: ${stokSesudah} ${brg.satuan_dasar}, Min: ${brg.stok_minimum}).`,
-        status_kirim: "pending",
-        waktu: new Date().toISOString(),
       });
-      fetch("/api/cron/notifikasi", { method: "POST" }).catch(() => {});
     }
   }
 

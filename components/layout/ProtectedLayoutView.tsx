@@ -5,7 +5,6 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   supabase,
   getCurrentUser,
-  checkPermission,
   clearSessionUser,
   setCurrentSessionUser,
   logAktivitas,
@@ -28,14 +27,20 @@ import { HeaderUtama } from "./HeaderUtama";
 
 export default function ProtectedLayoutView({
   children,
+  initialUser = null,
+  serverAllowed = true,
 }: {
   children: React.ReactNode;
+  initialUser?: POSUser | null;
+  serverAllowed?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<POSUser | null>(null);
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<POSUser | null>(initialUser);
+  const [allowed, setAllowed] = useState<boolean | null>(
+    initialUser ? serverAllowed : null
+  );
+  const [loading, setLoading] = useState(!initialUser);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -181,15 +186,19 @@ export default function ProtectedLayoutView({
 
   useEffect(() => {
     const check = async () => {
-      const u = await getCurrentUser();
+      const u = initialUser || (await getCurrentUser());
       if (!u) {
         router.push("/login");
         return;
       }
 
+      // Sinkronkan localStorage dengan pengguna terverifikasi dari server
+      setCurrentSessionUser(u);
       setUser(u);
-      const ok = await checkPermission(pathname);
-      setAllowed(ok);
+      const clientAllowed = (ROLE_PERMISSIONS[u.role] || []).some(
+        (p) => pathname === p || pathname.startsWith(p + "/")
+      );
+      setAllowed(initialUser ? serverAllowed && clientAllowed : clientAllowed);
       setLoading(false);
 
       try {
@@ -219,7 +228,7 @@ export default function ProtectedLayoutView({
       }
     };
     check();
-  }, [pathname, router]);
+  }, [pathname, router, initialUser, serverAllowed]);
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -311,6 +320,11 @@ export default function ProtectedLayoutView({
       });
     }
     clearSessionUser();
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ignore
+    }
     try {
       await supabase.auth.signOut();
     } catch {

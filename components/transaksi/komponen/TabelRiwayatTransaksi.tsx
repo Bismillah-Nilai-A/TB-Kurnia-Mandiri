@@ -143,7 +143,12 @@ export function TabelRiwayatTransaksi({
                   const st =
                     STATUS_MAP[t.status_bayar] || STATUS_MAP.menunggu;
                   const statusLabel =
-                    t.status_bayar === "sebagian" ? "Bayar Sebagian" : st.label;
+                    t.status_bayar === "sebagian"
+                      ? "Bayar Sebagian"
+                      : t.jenis_pembayaran === "kasbon" &&
+                          t.status_bayar === "menunggu"
+                        ? "Menunggu persetujuan"
+                        : st.label;
                   return (
                     <tr key={t.id} className="hover:bg-[#F8FAFC]">
                       <td className="py-3 px-4 font-mono text-xs font-bold whitespace-nowrap">
