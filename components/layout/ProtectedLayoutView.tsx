@@ -188,7 +188,11 @@ export default function ProtectedLayoutView({
     const check = async () => {
       const u = initialUser || (await getCurrentUser());
       if (!u) {
-        router.push("/login");
+        if (typeof window !== "undefined") {
+      window.location.assign("/login");
+    } else {
+      router.push("/login");
+    }
         return;
       }
 
@@ -330,7 +334,11 @@ export default function ProtectedLayoutView({
     } catch {
       // ignore
     }
-    router.push("/login");
+    if (typeof window !== "undefined") {
+      window.location.assign("/login");
+    } else {
+      router.push("/login");
+    }
   };
 
   const handleSwitchRole = async (targetRole: Role) => {

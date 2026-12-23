@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import {
   AlertCircle,
@@ -16,7 +15,6 @@ import {
 import { QUICK_ROLES, prosesLoginPengguna } from "./layanan-login";
 
 export function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("admin123");
   const [selectedRole, setSelectedRole] = useState<string>("admin");
@@ -70,7 +68,8 @@ export function LoginPage() {
         return;
       }
       if (result.redirectTo) {
-        router.push(result.redirectTo);
+        window.location.assign(result.redirectTo);
+        return;
       }
     } catch (err) {
       setError(
