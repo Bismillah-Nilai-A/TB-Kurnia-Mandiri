@@ -229,7 +229,10 @@ export function useTransaksi() {
           }
         },
         onPending: () => {
-          setSnapModal(snapState);
+          setError(
+            `Pembayaran Midtrans untuk Order ID ${snapState.orderId} masih menunggu penyelesaian.`
+          );
+          setSnapModal(null);
           setSubmitting(false);
         },
         onError: (result) => {
@@ -237,12 +240,12 @@ export function useTransaksi() {
             result?.status_message ||
               "Pembayaran Midtrans gagal diproses. Silakan coba lagi."
           );
-          setSnapModal(snapState);
+          setSnapModal(null);
           setSubmitting(false);
         },
         onClose: () => {
           if (handledSuccess) return;
-          setSnapModal(snapState);
+          setSnapModal(null);
           setSubmitting(false);
         },
       });
