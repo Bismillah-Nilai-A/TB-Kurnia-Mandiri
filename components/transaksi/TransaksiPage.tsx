@@ -14,7 +14,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Plus,
-  Printer,
 } from "lucide-react";
 import { useSessionUser } from "@/lib/use-session-user";
 import { useTransaksi } from "./use-transaksi";
@@ -24,6 +23,7 @@ import { TabelRiwayatTransaksi } from "./komponen/TabelRiwayatTransaksi";
 import { TabelPenukaranBarang } from "./komponen/TabelPenukaranBarang";
 import { DetailTransaksiAsalCard } from "./komponen/DetailTransaksiAsalCard";
 import { ModalStrukTransaksi } from "./komponen/ModalStrukTransaksi";
+import { TombolCetakThermal } from "./komponen/TombolCetakThermal";
 import type { PenukaranRow } from "./layanan-transaksi";
 
 const TRANSAKSI_ALLOWED_MODES = ["pos", "penukaran", "riwayat"] as const;
@@ -190,10 +190,7 @@ export function TransaksiPage() {
                 <ArrowLeft className="w-4 h-4" />
                 <span>Kembali</span>
               </Button>
-              <Button onClick={() => window.print()}>
-                <Printer className="w-4 h-4" />
-                <span>Cetak Ulang Struk (Thermal)</span>
-              </Button>
+              {strukTrx && <TombolCetakThermal trx={strukTrx} />}
             </div>
           ) : isAdmin ? (
             <Button onClick={handleExportRekapCSV}>

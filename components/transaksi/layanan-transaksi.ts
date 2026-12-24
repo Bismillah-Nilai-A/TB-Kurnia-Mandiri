@@ -438,7 +438,7 @@ export async function simpanTransaksiKeDatabase({
       perlu_dikirim: perluDikirim,
       tanggal: new Date().toISOString(),
     })
-    .select("*")
+    .select("*, pengguna:pengguna_id(nama), pelanggan:pelanggan_id(nama, alamat)")
     .single();
 
   if (trxErr || !trxHeader)
@@ -617,15 +617,27 @@ export async function simpanTransaksiKeDatabase({
     },
   });
 
-  // Siapkan objek struk untuk dicetak
+  // Siapkan objek struk untuk dicetak (sertakan relasi pengguna & pelanggan dari database)
+  const joinedPengguna = (
+    trxHeader as { pengguna?: { nama: string } | null }
+  ).pengguna;
+  const joinedPelanggan = (
+    trxHeader as { pelanggan?: { nama: string; alamat?: string | null } | null }
+  ).pelanggan;
+
   const fullStruk: TransaksiRow = {
     ...trxHeader,
     id_transaksi: trxHeaderId,
     id: trxHeaderId,
-    pelanggan: {
-      nama: selectedCustomer?.nama || "Pelanggan Umum",
-      alamat: alamatKirim || selectedCustomer?.alamat || null,
-    },
+    pengguna: joinedPengguna ?? (user?.nama ? { nama: user.nama } : null),
+    pelanggan:
+      joinedPelanggan ??
+      (selectedCustomer?.nama
+        ? {
+            nama: selectedCustomer.nama,
+            alamat: alamatKirim || selectedCustomer.alamat || null,
+          }
+        : null),
     detail_transaksi: cart.map((c, idx) => {
       const hargaFinal = getEffectivePrice(c);
       const hargaAwal = Number(c.barang.harga);

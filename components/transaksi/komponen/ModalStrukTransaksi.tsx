@@ -131,10 +131,27 @@ export function ModalStrukTransaksi({
           const pad = (n: number) => String(n).padStart(2, "0");
           return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
         };
-        const dividerDouble = "==========================================";
-        const dividerSingle = "------------------------------------------";
+        const rupiah = (nilai: number | string | null | undefined) =>
+          `Rp ${Number(nilai || 0).toLocaleString("id-ID")}`;
+        // 32 karakter = lebar cetak kertas 58 mm; garis pemisah dibuat pas selebar isi struk.
+        const dividerDouble = "=".repeat(32);
+        const dividerSingle = "-".repeat(32);
+        const infoNota: Array<[string, string]> = [
+          ["No. Nota", strukTrx.no_nota],
+          ["Tanggal", formatTanggalStruk(strukTrx.tanggal)],
+          ["Kasir", strukTrx.pengguna?.nama ?? ""],
+          ["Pelanggan", strukTrx.pelanggan?.nama ?? ""],
+          ["Pembayaran", String(strukTrx.jenis_pembayaran || "").toUpperCase()],
+        ];
+        const ringkasan: Array<[string, string, boolean]> = [
+          ["TOTAL BELANJA", rupiah(strukTrx.total), true],
+          ["DIBAYAR", rupiah(strukTrx.jumlah_dibayar), false],
+          ["SISA TAGIHAN", rupiah(strukTrx.sisa_tagihan), false],
+          ["STATUS BAYAR", String(strukTrx.status_bayar || "").toUpperCase(), true],
+        ];
         return (
           <Card className="w-full print:border-none print:shadow-none">
+            <style>{"@media print { @page { size: 58mm auto; margin: 0; } }"}</style>
             <CardHeader className="flex flex-row items-center justify-between gap-3 border-b border-[#E2E8F0] print:hidden">
               <CardTitle>
                 Pratinjau Struk Pembelian ({strukTrx.no_nota})
@@ -142,61 +159,59 @@ export function ModalStrukTransaksi({
               <StatusBadge status={strukTrx.status_bayar} />
             </CardHeader>
             <CardContent className="p-6 print:p-0">
-              <div className="mx-auto w-full max-w-[460px] rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 font-mono text-xs leading-relaxed text-[#1E293B] overflow-x-auto print:max-w-none print:w-[58mm] print:border-none print:bg-white print:p-2">
-                <div className="flex flex-col gap-0.5 whitespace-pre-wrap break-words">
-                  <div>{dividerDouble}</div>
+              <div className="mx-auto w-fit max-w-full overflow-x-auto rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-5 py-6 print:w-full print:overflow-visible print:rounded-none print:border-none print:bg-white print:px-0 print:py-2">
+                <div className="mx-auto w-[32ch] font-mono text-[13px] leading-relaxed text-[#1E293B] print:text-[2.4mm] print:leading-snug print:text-black">
+                  <div className="overflow-hidden whitespace-nowrap">{dividerDouble}</div>
                   <div className="text-center font-bold">CV KURNIA MANDIRI</div>
                   <div className="text-center">TOKO BAHAN &amp; MATERIAL BANGUNAN</div>
-                  <div>{dividerDouble}</div>
-                  <div>
-                    No. Nota   : {strukTrx.no_nota}
-                  </div>
-                  <div>
-                    Tanggal    : {formatTanggalStruk(strukTrx.tanggal)}
-                  </div>
-                  <div>
-                    Kasir      : {strukTrx.pengguna?.nama || "Cynthia Bella"}
-                  </div>
-                  <div>
-                    Pelanggan  : {strukTrx.pelanggan?.nama || "Pelanggan Umum (Tunai Toko)"}
-                  </div>
-                  <div>
-                    Pembayaran : {String(strukTrx.jenis_pembayaran || "").toUpperCase()}
-                  </div>
-                  <div>{dividerSingle}</div>
-                  {(strukTrx.detail_transaksi || []).map((d) => (
-                    <div key={d.id} className="flex flex-col">
-                      <div>{d.barang?.nama || "Item Barang"}</div>
-                      <div>
-                        {"  "}
-                        {d.jumlah} {d.barang?.satuan || "pcs"} x Rp{" "}
-                        {Number(d.harga_satuan).toLocaleString("id-ID")} = Rp{" "}
-                        {Number(d.subtotal).toLocaleString("id-ID")}
-                      </div>
-                      {d.harga_nego &&
-                        d.harga_asli &&
-                        Number(d.harga_nego) !== Number(d.harga_asli) && (
-                          <div className="text-[#64748B]">
-                            {"  "}(Harga Nego dari Rp{" "}
-                            {Number(d.harga_asli).toLocaleString("id-ID")})
-                          </div>
-                        )}
+                  <div className="overflow-hidden whitespace-nowrap">{dividerDouble}</div>
+
+                  {infoNota.map(([label, nilai]) => (
+                    <div key={label} className="grid grid-cols-[11ch_2ch_minmax(0,1fr)]">
+                      <span>{label}</span>
+                      <span>:</span>
+                      <span className="break-words">{nilai}</span>
                     </div>
                   ))}
-                  <div>{dividerSingle}</div>
-                  <div className="font-bold">
-                    TOTAL BELANJA : Rp {Number(strukTrx.total).toLocaleString("id-ID")}
-                  </div>
-                  <div>
-                    DIBAYAR       : Rp {Number(strukTrx.jumlah_dibayar).toLocaleString("id-ID")}
-                  </div>
-                  <div>
-                    SISA TAGIHAN  : Rp {Number(strukTrx.sisa_tagihan || 0).toLocaleString("id-ID")}
-                  </div>
-                  <div className="font-bold">
-                    STATUS BAYAR  : {String(strukTrx.status_bayar || "").toUpperCase()}
-                  </div>
-                  <div>{dividerDouble}</div>
+
+                  <div className="overflow-hidden whitespace-nowrap">{dividerSingle}</div>
+                  {(strukTrx.detail_transaksi || []).map((d) => {
+                    const hargaAsli = d.harga_asli ?? d.harga_awal;
+                    const adaNego =
+                      d.harga_nego && hargaAsli && Number(d.harga_nego) !== Number(hargaAsli);
+                    return (
+                      <div key={d.id} className="py-0.5">
+                        <div className="font-semibold break-words">
+                          {d.barang?.nama || d.satuan_barang?.barang?.nama}
+                        </div>
+                        <div className="flex justify-between gap-2 pl-[2ch]">
+                          <span className="min-w-0 break-words">
+                            {d.jumlah} {d.satuan_barang?.nama_satuan || d.barang?.satuan} x{" "}
+                            {rupiah(d.harga_satuan)}
+                          </span>
+                          <span className="shrink-0 text-right">{rupiah(d.subtotal)}</span>
+                        </div>
+                        {adaNego && (
+                          <div className="pl-[2ch] text-[#64748B] print:text-black">
+                            (Nego dari {rupiah(hargaAsli)})
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className="overflow-hidden whitespace-nowrap">{dividerSingle}</div>
+
+                  {ringkasan.map(([label, nilai, tebal]) => (
+                    <div
+                      key={label}
+                      className={`grid grid-cols-[14ch_2ch_minmax(0,1fr)] ${tebal ? "font-bold" : ""}`}
+                    >
+                      <span>{label}</span>
+                      <span>:</span>
+                      <span className="text-right break-words">{nilai}</span>
+                    </div>
+                  ))}
+                  <div className="overflow-hidden whitespace-nowrap">{dividerDouble}</div>
                 </div>
               </div>
             </CardContent>
