@@ -68,6 +68,9 @@ Folder ini (`dokumentasi-sistem/`) berisi dokumentasi teknis arsitektur kode, st
 17. [**17 - Implementasi Wireframe Peran Pengirim & Responsivitas Mobile**](./17-implementasi-wireframe-pengirim-dan-mobile.md)
     - Dokumentasi penyelarasan penuh peran **Karyawan Lapangan (Pengirim)**: 4 submenu sidebar (`Daftar Penugasan`, `Proses Pengiriman`, `Laporan Kendala`, `Riwayat Pengiriman`), Dashboard Pengirim (4 kartu KPI netral + aksi cepat), sub-halaman `Detail Penugasan`, `Form Laporan Kendala`, dan `Detail & Bukti Penerimaan`, dukungan kamera/galeri HP serta tata letak kartu responsif (`md:hidden`) untuk penggunaan langsung di perangkat mobile / handphone.
 
+18. [**18 - Cetak Struk Thermal lewat Bluetooth dan Kabel USB**](./18-cetak-struk-thermal-bluetooth-dan-kabel.md)
+    - Tombol `Cetak Ulang Struk (Thermal)` kini membuka pencarian printer Bluetooth, dengan pilihan cadangan printer kabel USB (WebUSB) dan dialog cetak browser, serta perbaikan popup Midtrans Snap agar tombol silang tidak memunculkan modal tambahan.
+
 ## Batasan Logika Bisnis yang Dijaga 100%
 
 Seluruh pembaruan arsitektur modular dan desain antarmuka menjaga 100% keutuhan:
